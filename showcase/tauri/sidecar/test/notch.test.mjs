@@ -1,5 +1,5 @@
 // The notch capsule (#86): off unless picked, only on a Mac with a notched screen (notch.mjs), and in the overlay
-// (showcase/roamies/notch.js) it takes clicks only with something to act on and tells screen readers the whole reply
+// (showcase/buddyos/notch.js) it takes clicks only with something to act on and tells screen readers the whole reply
 // once, not every streamed word. Run: npm test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -43,7 +43,7 @@ const ctx = {
   getComputedStyle: () => ({}),
 };
 ctx.window.Roamie = { safe: { top: 38, notch: { x: 666, w: 180, h: 38 } }, wake: noop };
-vm.runInNewContext(fs.readFileSync(new URL('../../../roamies/notch.js', import.meta.url), 'utf8'), ctx);
+vm.runInNewContext(fs.readFileSync(new URL('../../../buddyos/notch.js', import.meta.url), 'utf8'), ctx);
 const R = ctx.window.Roamie;
 const sr = els.find((e) => e.className === 'nc-sr');
 const flush = () => { while (timers.length) timers.shift()(); };
@@ -222,7 +222,7 @@ for (const linux of [false, true]) {
     ...ctx, matchMedia: () => ({ matches: false, addEventListener: noop }),
     window: { ...(linux ? { ROAMIE_LINUX: 'x11' } : {}), Roamie: { safe: { top: 30 }, wake: noop } },
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../../../roamies/notch.js', import.meta.url), 'utf8'), c);
+  vm.runInNewContext(fs.readFileSync(new URL('../../../buddyos/notch.js', import.meta.url), 'utf8'), c);
   const cap = els.find((e) => e.className?.startsWith?.('nc '));
   c.window.Roamie.notch.enabled = true;
   c.window.Roamie.notch.style = 'drop';

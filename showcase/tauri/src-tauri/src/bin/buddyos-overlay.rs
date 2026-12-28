@@ -98,7 +98,7 @@ mod imp {
         let manager = UserContentManager::new();
         manager.register_script_message_handler("roamies");
         let mut init_js = format!(
-            "{SHIM}\nwindow.ROAMIE_LINUX='wayland';window.ROAMIE_ONLY=['sidekick'];window.ROAMIE_AUTOSOUND=true;window.ROAMIE_UNIT=400;\n{extra}"
+            "{SHIM}\nwindow.ROAMIE_LINUX='wayland';window.ROAMIE_ONLY=['sidekick'];window.BUDDYOS_AUTOSOUND=true;window.ROAMIE_UNIT=400;\n{extra}"
         );
         init_js.push_str("\nwindow.addEventListener('load',function(){[1200,3000,6000].forEach(function(ms){setTimeout(function(){window.__roamieHost&&window.__roamieHost({kind:'summon'});},ms);});});");
         manager.add_script(&UserScript::new(

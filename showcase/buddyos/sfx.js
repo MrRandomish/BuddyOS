@@ -133,7 +133,7 @@
   };
 
   const start = () => { if (!live) { const ac = new AudioContext(); live = rig(ac, ac.destination); live.out.gain.value = LEVEL * volume; } live.ac.resume(); unlocked = true; };
-  if (window.ROAMIE_AUTOSOUND) start();
+  if (window.BUDDYOS_AUTOSOUND) start();
   addEventListener('pointerdown', start, { capture: true });
   addEventListener('keydown', start, { capture: true });
 

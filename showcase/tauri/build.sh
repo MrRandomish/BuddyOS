@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rm -rf dist && mkdir -p dist
 cp ../desktop.html dist/
-cp -R ../roamies ../onboarding ../panel dist/
+cp -R ../buddyos ../onboarding ../panel dist/
 ../tauri/sidecar/bundle.sh
 # Ship a Node.js runtime with the app, for the target being built (--target <triple>, else this machine).
 TARGET=""; prev=""; for a in "$@"; do [ "$prev" = "--target" ] && TARGET="$a"; prev="$a"; done
@@ -36,11 +36,11 @@ case "$TRIPLE" in
     cp "src-tauri/voice-win/target/$TRIPLE/release/buddyos-voice" "src-tauri/binaries/buddyos-voice-$TRIPLE"
     # The hands helper is a Python script (hands-linux/README.md says what it needs). Tauri bundles it as an
     # external binary, and in dev it goes beside the debug app, which is where the app looks for it.
-    install -m 755 src-tauri/hands-linux/roamies-hands "src-tauri/binaries/buddyos-hands-$TRIPLE"
+    install -m 755 src-tauri/hands-linux/buddyos-hands "src-tauri/binaries/buddyos-hands-$TRIPLE"
     if [ "$MODE" = dev ]; then
       DEV="src-tauri/target/debug"; [ -n "$TARGET" ] && DEV="src-tauri/target/$TARGET/debug"
       mkdir -p "$DEV"
-      install -m 755 src-tauri/hands-linux/roamies-hands "$DEV/buddyos-hands"
+      install -m 755 src-tauri/hands-linux/buddyos-hands "$DEV/buddyos-hands"
     fi ;;
 esac
 cd src-tauri

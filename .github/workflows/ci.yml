@@ -47,8 +47,8 @@ jobs:
 
       - name: Check Linux hands helper syntax & safety
         run: |
-          python3 -c "compile(open('showcase/tauri/src-tauri/hands-linux/roamies-hands').read(), 'roamies-hands', 'exec')"
-          python3 showcase/tauri/src-tauri/hands-linux/roamies-hands selftest-safety
+          python3 -c "compile(open('showcase/tauri/src-tauri/hands-linux/buddyos-hands').read(), 'buddyos-hands', 'exec')"
+          python3 showcase/tauri/src-tauri/hands-linux/buddyos-hands selftest-safety
 
       - name: Validate website JavaScript syntax
         run: node --check website/assets/site.js

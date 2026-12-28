@@ -10,7 +10,7 @@ commands and JSON, over Win32, UI Automation and Windows OCR). Only hands-win's 
 From a Mac, `cargo xwin check --target x86_64-pc-windows-msvc` type-checks the Windows code with the real SDK.
 
 Linux (beta) uses the same voice helper (`voice-win` builds for Linux too: ALSA mic, talk keys over X11, and a
-`toggle` command for `roamies --talk` on Wayland). Its hands helper, `src-tauri/hands-linux/roamies-hands`, is a
+`toggle` command for `roamies --talk` on Wayland). Its hands helper, `src-tauri/hands-linux/buddyos-hands`, is a
 Python script for Hyprland only (Hyprland, AT-SPI, ydotool; its README lists what it needs): the sidecar offers its
 tools only when `HYPRLAND_INSTANCE_SIGNATURE` is set, and `roamies-hands selftest-safety` (run in CI) checks its
 `HANDS_OFF` list. The shell code is `src-tauri/src/linux.rs`: every window is an X11 window (`GDK_BACKEND=x11` on
@@ -45,7 +45,7 @@ stopping the release; `latest.json` lists Linux only when its AppImage is there.
 - Every tool that touches files, commands, URLs or other apps goes through `showcase/tauri/sidecar/safety.mjs`
   (tested in `test/safety.test.mjs`); the hands helpers also refuse to type or click in the apps in `HANDS_OFF`
   (by bundle id in `hands/main.swift`, by program name in `hands-win/src/logic.rs`, by program or window class in
-  `hands-linux/roamies-hands`).
+  `hands-linux/buddyos-hands`).
   Add a test case with every rule change.
 - In-app updates read `latest.json` from the newest published release, signed with the key in the
   `TAURI_SIGNING_PRIVATE_KEY` secret. Keep `plugins.updater.pubkey` in `tauri.conf.json` matching it.

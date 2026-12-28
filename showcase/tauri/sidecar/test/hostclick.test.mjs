@@ -1,4 +1,4 @@
-// The overlay's click-through (showcase/roamies/host.js): a button that appears under a cursor that isn't moving takes
+// The overlay's click-through (showcase/buddyos/host.js): a button that appears under a cursor that isn't moving takes
 // the click without the mouse having to move first. Regression: "Don't install" needed three presses while the
 // reply was still being spoken. Run: npm test
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ const ctx = {
   addEventListener: noop, setTimeout: noop, clearTimeout: noop, clearInterval: noop, setInterval: (f, ms) => { timers.push([f, ms]); return timers.length; },
   matchMedia: () => ({ matches: false, addEventListener: noop }), requestAnimationFrame: noop, innerWidth: 1512, innerHeight: 982,
 };
-vm.runInNewContext(fs.readFileSync(new URL('../../../roamies/host.js', import.meta.url), 'utf8'), ctx);
+vm.runInNewContext(fs.readFileSync(new URL('../../../buddyos/host.js', import.meta.url), 'utf8'), ctx);
 const hot = () => calls.filter(([c]) => c === 'set_hot').map(([, a]) => a.hot);
 const tick = () => timers.filter(([, ms]) => ms <= 200).forEach(([f]) => f());
 

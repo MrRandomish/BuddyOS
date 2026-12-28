@@ -142,7 +142,7 @@ jobs:
             showcase/tauri/fetch-onnxruntime.sh \
             showcase/tauri/sidecar/bundle.sh \
             showcase/tauri/sidecar/fetch-node.sh \
-            showcase/tauri/src-tauri/hands-linux/roamies-hands
+            showcase/tauri/src-tauri/hands-linux/buddyos-hands
 
       - name: Build unsigned cross-platform bundle
         working-directory: showcase/tauri

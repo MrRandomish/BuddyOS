@@ -19,7 +19,7 @@ assert.ok(LIVE_WAIT >= 3 && LIVE_WAIT <= 15, 'within what the voice helper allow
 // The wiring: what starts it, keeps it listening, and ends it, across the sidecar, the voice bridge and the overlay.
 {
   const rd = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
-  const side = rd('../sidekick.mjs'), rust = rd('../../src-tauri/src/voice.rs'), host = rd('../../../roamies/host.js'), agent = rd('../../../roamies/agent.js');
+  const side = rd('../sidekick.mjs'), rust = rd('../../src-tauri/src/voice.rs'), host = rd('../../../buddyos/host.js'), agent = rd('../../../buddyos/agent.js');
   assert.match(side, /m\.mode === 'wake'\) startLive\('wake'\)/, 'the wake word starts it');
   assert.match(side, /!live\.on && wantsLive\(m\.text\)\) startLive\('asked'\)/, "so does \"let's talk\"");
   assert.match(side, /live\.on && saysGoodbye\(m\.text\)\) live\.ending = true/, 'goodbye ends it after one last reply');

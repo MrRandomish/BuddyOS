@@ -13,6 +13,7 @@ import { scrubConfig } from './diagnostics.mjs';
 import { runDoctor } from './doctor.mjs';
 import { defaultPipePath, sendIpc } from './ipc.mjs';
 import { createWorkspaceManager } from './workspaces.mjs';
+import { planUninstall } from './uninstall.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = JSON.parse(readFileSync(path.join(HERE, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
@@ -31,6 +32,8 @@ export function parseArgs(argv) {
     else if (a === '--all') flags.all = true;
     else if (a === '--check') flags.check = true;
     else if (a === '--install') flags.install = true;
+    else if (a === '--keep-data') flags.keepData = true;
+    else if (a === '--purge-data') flags.purgeData = true;
     else if (a === '--help' || a === '-h') flags.help = true;
     else if (a === '--component' || a === '--category' || a === '--rollback' || a === '--tail' || a === '--source' || a === '--dir') {
       const k = a.slice(2);
@@ -61,7 +64,9 @@ export function helpText() {
     '  logs [--tail <n>] [--source <s>]    Inspect BuddyOS logs (sidekick|voice|activity)',
     '  config [list|get <k>|set <k> <v>]   Inspect or update safe configuration',
     '  version                         Show BuddyOS version and runtime details',
+    '  launch                          Launch BuddyOS desktop app',
     '  update [--check|--install]      Check or install updates (running instance)',
+    '  uninstall [--keep-data|--purge-data] [--yes]  Show/execute safe uninstall plan',
     '  help                            Show this help message',
     '',
     'Options: --json (machine-readable output), --help',
@@ -237,6 +242,32 @@ async function runHeadless(cmd, sub, rest, flags, ctx) {
       code: r.status === 0 ? EXIT.OK : EXIT.FAIL,
       data: { exitCode: r.status, component: flags.component || 'all', stdout: r.stdout?.toString('utf8') },
     };
+  }
+
+  if (cmd === 'launch') {
+    const exe = findDesktopExe();
+    if (!exe) return { code: EXIT.FAIL, error: 'BuddyOS desktop executable not found.' };
+    if (ctx.dryRun) return { code: EXIT.OK, data: { launched: false, exe } };
+    spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
+    return { code: EXIT.OK, data: { launched: true, exe } };
+  }
+
+  if (cmd === 'uninstall') {
+    if (flags.keepData && flags.purgeData) {
+      return { code: EXIT.USAGE, error: 'Use only one of --keep-data or --purge-data.' };
+    }
+    const mode = flags.purgeData ? 'purge-data' : 'keep-data';
+    const homeDir = ctx.homeDir ?? os.homedir();
+    const installDir = ctx.installDir ?? path.join(homeDir, 'AppData', 'Local', 'BuddyOS');
+    const plan = planUninstall({
+      mode,
+      confirmed: !!flags.yes,
+      homeDir,
+      installDir,
+      dataDir,
+    });
+    if (plan.blocked) return { code: EXIT.BLOCKED, error: plan.reason, data: plan };
+    return { code: EXIT.OK, data: { ...plan, dryRun: true, note: 'Uninstall plan verified; execute via Windows Apps & Features or confirmed uninstaller.' } };
   }
 
   if (cmd === 'update') {

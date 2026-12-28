@@ -363,7 +363,7 @@
   const ai = {
     busy: null, loginId: null, status: '', timer: null, mode: 'signin', key: null, keyBusy: null,
     render() {
-      $('ai-lead').textContent = ai.mode === 'key' ? 'Pick where your key is from, then paste it.' : "Sign in with an AI account you have. Using GG Coder? You're already in.";
+      $('ai-lead').textContent = ai.mode === 'key' ? 'Pick where your key is from, then paste it.' : 'Sign in with an AI account you already have, or paste an API key.';
       $('providers').hidden = ai.mode !== 'signin';
       $('key-providers').hidden = ai.mode !== 'key';
       $('key-toggle').textContent = ai.mode === 'key' ? 'Sign in instead' : 'Use an API key instead';
@@ -492,7 +492,7 @@
   // link: where a key comes from. Gemini's is Google AI Studio's key page.
   // Ken's Fish Audio affiliate link (sign-up lands on their site; keys are under Developers). It's disclosed in
   // the UI: the #fish-link button in index.html reads "Get a free key (affiliate link)".
-  const FISH_URL = 'https://fish.audio/?fpr=o3gtlu';
+  const FISH_URL = 'https://fish.audio/?aff=ZN6JU2U3R63WY';
   const TTS = {
     fish: { name: 'Fish Audio', link: FISH_URL, get: 'Get a free key (affiliate link)', note: 'Spoken replies are billed to your own Fish Audio account.', send: 'ob_fishkey' },
     gemini: { name: 'Gemini', link: 'https://aistudio.google.com/apikey', get: 'Get a free key', note: 'Spoken replies are billed to your own Google AI Studio account.', send: 'ob_geminikey' },
@@ -1408,7 +1408,7 @@
         // A canned chat: &chat=nomodel previews not being signed in.
         if (q.get('chat') === 'nomodel') return reply({ kind: 'chat_state', status: 'no_model' }, 300);
         const turns = [
-          ["[wave] Hi Ken, I'm Roamie! I'm here to help you get things done and keep you on track. I've got four quick questions.", 'What are you working on these days?', ''],
+          ["[wave] Hi there, I'm BuddyOS! I'm here to help you get things done and keep you on track. I've got four quick questions.", 'What are you working on these days?', ''],
           ['Night shifts and NP exam prep, that is a lot to juggle.', 'What does a normal week look like for you?', 'Could be the hospital, flashcards in Anki, or something else entirely.'],
           ['Phone, Anki and Google Docs, a tight little setup.', "What's the actual thing you're going for right now?", 'Could be passing the boards, a new role, or something else entirely.'],
           ['Passing the boards in March, love it.', 'Okay, last one: have you used AI helpers before?', ''],
@@ -1450,5 +1450,16 @@
         }, 150);
       }
     };
+  }
+
+  // Model capability analysis trigger (metadata-only by default — zero token spend).
+  const analyzeBtn = $('analyze-models-btn');
+  if (analyzeBtn) {
+    analyzeBtn.addEventListener('click', () => {
+      const st = $('model-analysis-status');
+      const provider = (typeof ai === 'object' && (ai.provider || ai.keyProvider)) || 'configured provider';
+      if (st) st.textContent = `Requested metadata-only analysis for ${provider} (unknown capabilities stay marked unknown).`;
+      try { if (typeof send === 'function') send({ type: 'analyze_models', provider }); } catch {}
+    });
   }
 })();

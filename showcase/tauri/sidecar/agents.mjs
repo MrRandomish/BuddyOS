@@ -1,6 +1,6 @@
 // Background agents: a request like "send an agent to make me a landing page" runs as its own process
 // (agentrun.mjs) while the chat carries on. Each one works in its own folder under ~/Roamies/Agents, shows as a row
-// in the overlay's corner (roamies/agent-home.js), and ends with a short result: one line and the files it made.
+// in the overlay's corner (buddyos/agent-home.js), and ends with a short result: one line and the files it made.
 // Pure helpers first (tested in test/agents.test.mjs), then the manager and the chat's tools.
 import fs from 'node:fs';
 import os from 'node:os';

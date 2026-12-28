@@ -157,7 +157,7 @@ pub fn give_back() {
     let fg = HWND(fg as *mut std::ffi::c_void);
     let _ = unsafe { SetCursorPos(p.x, p.y) };
     let pid = pid_of(fg);
-    if !fg.0.is_null() && pid != w.pid && !is_roamies(pid, &proc_names(pid).1) {
+    if !fg.0.is_null() && pid != w.pid && !is_buddyos(pid, &proc_names(pid).1) {
         force_front(fg);
     }
     progress(json!({ "ev": "return" }));
@@ -172,6 +172,7 @@ struct Ctx {
     w: Win,
     target: String,
     controls: Vec<(Node, Value)>,
+    initial_labels: Vec<(String, String)>,
     done: Vec<String>,
     i: usize,
     clicked_spot: bool,
@@ -212,7 +213,16 @@ impl Ctx {
     }
     fn el(&self, s: &Value) -> Option<(Node, Value)> {
         let id = s.get("id").and_then(Value::as_i64)?;
-        (id >= 1 && id as usize <= self.controls.len()).then(|| self.controls[id as usize - 1].clone())
+        if id < 1 {
+            return None;
+        }
+        let cur_labels: Vec<(String, String)> = self
+            .controls
+            .iter()
+            .map(|(_, info)| (info["role"].as_str().unwrap_or("").to_string(), label_of(info)))
+            .collect();
+        let idx = resolve_shifted_control(&self.initial_labels, &cur_labels, id as usize)?;
+        Some(self.controls[idx].clone())
     }
     /// The real cursor, with the target app in front.
     fn real(&self) -> Result<(), String> {
@@ -998,7 +1008,9 @@ pub fn act(arg: &str) -> ! {
     if elevated_above_me(w.pid) {
         crate::fail(&format!("{} is running as administrator, so Windows doesn't let Roamies type or click in it. Show the user where to click instead.", w.app));
     }
-    let bg = std::env::var("ROAMIES_BG").as_deref() != Ok("0");
+    let bg = std::env::var("BUDDYOS_BG")
+        .or_else(|_| std::env::var("ROAMIES_BG"))
+        .as_deref() != Ok("0");
     {
         let mut b = B.lock().unwrap();
         b.bg = bg;
@@ -1008,7 +1020,12 @@ pub fn act(arg: &str) -> ! {
     if !bg && !bring_to_front(&w) {
         out(json!({ "ok": false, "error": format!("Couldn't bring {} to the front, so nothing was typed or clicked. Ask the user to click its window once, then try again.", w.app), "done": [] }));
     }
-    let mut c = Ctx { controls: walk(&w), w, target, done: vec![], i: 0, clicked_spot: false, switched: false };
+    let initial_controls = walk(&w);
+    let initial_labels: Vec<(String, String)> = initial_controls
+        .iter()
+        .map(|(_, info)| (info["role"].as_str().unwrap_or("").to_string(), label_of(info)))
+        .collect();
+    let mut c = Ctx { controls: initial_controls, initial_labels, w, target, done: vec![], i: 0, clicked_spot: false, switched: false };
     progress(json!({ "ev": "start", "window": win_info(&c.w), "steps": steps.len() }));
     let dos: Vec<&str> = steps.iter().map(|s| s_str(s, "do").unwrap_or("")).collect();
     let early = react_waits(&dos);

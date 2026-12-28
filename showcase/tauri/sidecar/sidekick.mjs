@@ -2216,7 +2216,7 @@ async function syncPass() {
 }
 setInterval(() => syncPass(), 60_000);
 if (config.syncDir) setTimeout(() => syncPass(), 5000);
-// ---------- game mode (roamies/sidebar.js) ----------
+// ---------- game mode (buddyos/sidebar.js) ----------
 // While a game fills the screen, the Roamie and its cards move to a panel at the screen's edge. macOS already knows when
 // a fullscreen game is in front (fullscreen.rs), so the overlay only needs the setting from here. On Windows, the front
 // window's bounds go to the overlay every few seconds (from the hands helper; nothing kept or logged). Not on Linux.

@@ -8,8 +8,8 @@ import { PERSONALITIES, PERSONALITY_IDS, PERSONALITY_LIST } from '../personaliti
 const src = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 const guide = src('../../../onboarding/onboarding.js');
 const panel = src('../../../panel/panel.js');
-const host = src('../../../roamies/host.js');
-const dither = src('../../../roamies/10-dither.js');
+const host = src('../../../buddyos/host.js');
+const dither = src('../../../buddyos/10-dither.js');
 const desktop = src('../../../desktop.html');
 
 assert.deepEqual(PERSONALITY_IDS, ['friday', 'jarvis', 'ultron']);
@@ -23,10 +23,10 @@ for (const id of PERSONALITY_IDS) {
   assert.ok(host.includes(`${id}: '${p.name}'`), `host NAMES includes ${p.name}`);
 }
 
-assert.ok(desktop.includes('roamies/jarvis.js'));
-assert.ok(desktop.includes('roamies/friday.js'));
-assert.ok(desktop.includes('roamies/ultron.js'));
-assert.ok(!desktop.includes('roamies/people.js'), 'legacy 8-look people.js removed from desktop.html');
+assert.ok(desktop.includes('buddyos/jarvis.js'));
+assert.ok(desktop.includes('buddyos/friday.js'));
+assert.ok(desktop.includes('buddyos/ultron.js'));
+assert.ok(!desktop.includes('buddyos/people.js'), 'legacy 8-look people.js removed from desktop.html');
 assert.ok(dither.includes("pickLook = (l) => (l === 'friday' ? 'friday' : (l === 'ultron' || l === 'ultren') ? 'ultron' : 'jarvis')"));
 
 console.log('looks tests: passed');

@@ -1,6 +1,114 @@
 // The parts of the hands helper that don't touch Windows: which window to use, how text matches, what's risky to
-// click, key names, fitting a guessed box to the pixels. Ported from hands/main.swift; checked by `cargo test` on
-// any system and by `roamies-hands --self-test`.
+// click, key names, fitting a guessed box to the pixels, and monitor-relative DPI coordinate mapping. Checked by
+// `cargo test` on any system and by `buddyos-hands --self-test`.
+
+/// Physical pixel bounds + DPI scale factor of one display monitor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MonitorSpec {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+    pub scale: f64,
+    pub primary: bool,
+}
+
+impl MonitorSpec {
+    pub fn contains_px(&self, x: i32, y: i32) -> bool {
+        x >= self.left && x < self.right && y >= self.top && y < self.bottom
+    }
+    /// Logical rectangle of this monitor. Origin uses the primary monitor's scale so mixed-DPI
+    /// monitors placed side-by-side never collide in logical coordinate space; dimensions use this
+    /// monitor's own effective scale.
+    pub fn logical_rect(&self, primary_scale: f64) -> Rect {
+        let ps = if primary_scale > 0.0 { primary_scale } else { 1.0 };
+        let ms = if self.scale > 0.0 { self.scale } else { 1.0 };
+        Rect::new(
+            self.left as f64 / ps,
+            self.top as f64 / ps,
+            (self.right - self.left) as f64 / ms,
+            (self.bottom - self.top) as f64 / ms,
+        )
+    }
+}
+
+fn primary_scale_of(mons: &[MonitorSpec]) -> f64 {
+    mons.iter().find(|m| m.primary).or_else(|| mons.first()).map_or(1.0, |m| if m.scale > 0.0 { m.scale } else { 1.0 })
+}
+
+fn monitor_for_px<'a>(mons: &'a [MonitorSpec], x: i32, y: i32) -> Option<&'a MonitorSpec> {
+    mons.iter().find(|m| m.contains_px(x, y)).or_else(|| mons.iter().find(|m| m.primary)).or_else(|| mons.first())
+}
+
+fn monitor_for_pt<'a>(mons: &'a [MonitorSpec], x: f64, y: f64) -> Option<&'a MonitorSpec> {
+    let ps = primary_scale_of(mons);
+    let dist = |m: &&MonitorSpec| {
+        let r = m.logical_rect(ps);
+        let dx = (r.x - x).max(0.0).max(x - r.max_x());
+        let dy = (r.y - y).max(0.0).max(y - r.max_y());
+        dx.hypot(dy)
+    };
+    mons.iter().min_by(|a, b| dist(a).total_cmp(&dist(b)))
+}
+
+/// Finds the current index of a control originally referenced by `id` (1-based) after the UI tree shifted
+/// (e.g. a ComboBox dropdown temporarily inserted ListItem rows). Matches by original `(role, label)` when
+/// the positional slot no longer agrees.
+pub fn resolve_shifted_control(initial: &[(String, String)], current: &[(String, String)], id: usize) -> Option<usize> {
+    if id == 0 || id > initial.len() {
+        return None;
+    }
+    let expected = &initial[id - 1];
+    if current.get(id - 1) == Some(expected) {
+        return Some(id - 1);
+    }
+    if expected.1.is_empty() {
+        return None;
+    }
+    let mut matches = current.iter().enumerate().filter(|(_, pair)| *pair == expected).map(|(idx, _)| idx);
+    let first = matches.next()?;
+    // Only re-bind automatically when the (role, label) match is unique.
+    if matches.next().is_some() { None } else { Some(first) }
+}
+
+/// Converts a physical-pixel rectangle to logical screen points using monitor-relative offsets.
+pub fn px_rect_to_pt_multi(mons: &[MonitorSpec], left: i32, top: i32, right: i32, bottom: i32) -> Rect {
+    let ps = primary_scale_of(mons);
+    let cx = (left + right) / 2;
+    let cy = (top + bottom) / 2;
+    let Some(m) = monitor_for_px(mons, cx, cy) else {
+        return Rect::new(left as f64, top as f64, (right - left) as f64, (bottom - top) as f64);
+    };
+    let ms = if m.scale > 0.0 { m.scale } else { 1.0 };
+    let origin = m.logical_rect(ps);
+    Rect::new(
+        origin.x + (left - m.left) as f64 / ms,
+        origin.y + (top - m.top) as f64 / ms,
+        (right - left) as f64 / ms,
+        (bottom - top) as f64 / ms,
+    )
+}
+
+/// Converts a logical screen point back to physical pixels on the matching monitor.
+pub fn pt_to_px_multi(mons: &[MonitorSpec], x: f64, y: f64) -> (i32, i32) {
+    let ps = primary_scale_of(mons);
+    let Some(m) = monitor_for_pt(mons, x, y) else {
+        return (x.round() as i32, y.round() as i32);
+    };
+    let ms = if m.scale > 0.0 { m.scale } else { 1.0 };
+    let origin = m.logical_rect(ps);
+    (
+        m.left + ((x - origin.x) * ms).round() as i32,
+        m.top + ((y - origin.y) * ms).round() as i32,
+    )
+}
+
+/// Converts a logical rectangle back to physical pixels on the monitor containing its midpoint.
+pub fn rect_to_px_multi(mons: &[MonitorSpec], r: Rect) -> (i32, i32, i32, i32) {
+    let (l, t) = pt_to_px_multi(mons, r.x, r.y);
+    let (rr, b) = pt_to_px_multi(mons, r.max_x(), r.max_y());
+    (l, t, rr, b)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Rect {
@@ -284,6 +392,7 @@ fn risky_words() -> Vec<String> {
     let mut v: Vec<String> = [
         "delete", "remove", "erase", "destroy", "wipe", "reset", "deactivate", "unsubscribe", "pay", "purchase", "buy", "checkout", "check out",
         "send", "transfer", "withdraw", "uninstall", "empty trash", "discard", "sign out", "log out", "logout", "format", "revoke", "publish",
+        "submit", "place order", "complete order", "confirm order", "confirm payment", "confirm purchase", "sign document", "e-sign",
         "eliminar", "borrar", "pagar", "comprar", "enviar", "cerrar sesion", "cerrar sesión", "supprimer", "effacer", "payer", "acheter", "envoyer",
         "se deconnecter", "se déconnecter", "deconnexion", "déconnexion", "loschen", "löschen", "entfernen", "bezahlen", "kaufen", "senden",
         "abmelden", "excluir", "apagar", "terminar sessao", "terminar sessão", "elimina", "cancella", "paga", "acquista", "invia", "esci",

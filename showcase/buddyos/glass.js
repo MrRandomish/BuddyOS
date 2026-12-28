@@ -7,7 +7,7 @@
   let ACC = '#78ffe2', HOT = '#e6fffa', MID = '#28c4b8', DEEP = '#0e5c60', EDGE = 'rgba(3,39,34,0.6)';
   let GLASS = 'rgba(6,22,24,0.94)', TEXT = '#dcfff6', DIM = '#8ab8b0';
   const CORAL = '#ff8a7a', NOTE = '#e9a196';
-  const MONO = '"Martian Mono", "Roamies Arabic", ui-monospace, monospace';
+  const MONO = '"Martian Mono", "BuddyOS Arabic", ui-monospace, monospace';
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const rgba = (h, a) => `rgba(${hex(h).join(',')},${a})`;
 

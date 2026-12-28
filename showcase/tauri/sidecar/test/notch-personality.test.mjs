@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..', '..');
-const notchSrc = fs.readFileSync(path.join(root, 'roamies', 'notch.js'), 'utf8');
+const notchSrc = fs.readFileSync(path.join(root, 'buddyos', 'notch.js'), 'utf8');
 
 // Verify all three personalities dispatch to their dedicated LED renderer before the blob fallback
 const fridayIdx = notchSrc.indexOf("st.look === 'friday' && R.friday");

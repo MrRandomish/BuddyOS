@@ -1,11 +1,11 @@
-// The three personality themes (showcase/roamies/theme.js): distinct palettes, JARVIS unchanged,
+// The three personality themes (showcase/buddyos/theme.js): distinct palettes, JARVIS unchanged,
 // hooks notified, unknown names fall back to JARVIS. Run: npm test
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
 const window = {};
-vm.runInNewContext(fs.readFileSync(new URL('../../../roamies/theme.js', import.meta.url), 'utf8'), { window });
+vm.runInNewContext(fs.readFileSync(new URL('../../../buddyos/theme.js', import.meta.url), 'utf8'), { window });
 const R = window.Roamie;
 assert.ok(R?.THEMES, 'themes registered');
 for (const name of ['jarvis', 'ultron', 'friday']) {

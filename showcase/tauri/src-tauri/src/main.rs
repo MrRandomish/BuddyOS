@@ -1361,7 +1361,7 @@ fn build_overlays(app: &AppHandle) -> tauri::Result<()> {
         let scale = mon.scale_factor();
         let pos = mon.position().to_logical::<f64>(scale);
         let size = mon.size().to_logical::<f64>(scale);
-        let init = format!("window.ROAMIE_ONLY=[{}];window.ROAMIE_AUTOSOUND=true;window.ROAMIE_UNIT=400;", mine.join(","));
+        let init = format!("window.ROAMIE_ONLY=[{}];window.BUDDYOS_AUTOSOUND=true;window.ROAMIE_UNIT=400;", mine.join(","));
         // Linux: the page reports its click areas (host.js). Linux and Windows: the window stops a pixel short of the
         // screen, as one of exactly its size is taken for a fullscreen app (GNOME then hides its top bar; Windows
         // draws a strip by an auto-hidden taskbar, #58).
@@ -2224,8 +2224,12 @@ fn main() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, e| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = e {
-                        show_panel(tray.app_handle(), Some(rect), true);
+                    match e {
+                        TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. }
+                        | TrayIconEvent::DoubleClick { button: MouseButton::Left, rect, .. } => {
+                            show_panel(tray.app_handle(), Some(rect), false);
+                        }
+                        _ => {}
                     }
                 });
             #[cfg(target_os = "macos")]

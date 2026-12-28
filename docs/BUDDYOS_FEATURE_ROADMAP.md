@@ -1,6 +1,6 @@
 # BuddyOS Feature Roadmap (Decision Shortlist)
 
-> Companion to [ROAMIES_VS_BUDDYOS_AUDIT.md](ROAMIES_VS_BUDDYOS_AUDIT.md).  
+> Companion to [UPSTREAM_FEATURE_AUDIT.md](UPSTREAM_FEATURE_AUDIT.md).  
 > Baseline: BuddyOS `8a1763c` vs official Roamies `0.1.64`.  
 > Goal: Keep BuddyOS lightweight (Intel i3-1215U / 8 GB RAM / Windows 11), local-first, and focused on its three-personality architecture.
 

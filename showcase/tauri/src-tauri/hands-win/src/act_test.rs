@@ -81,3 +81,77 @@ fn text_is_looked_for_in_windows_opened_over_the_plans() {
     assert_eq!(ids(&newer_windows(&stacked, &pinned)), vec![10, 11, 12]);
     assert!(newer_windows(&[pinned.clone()], &pinned).is_empty());
 }
+
+#[test]
+fn risky_blocks_form_submissions_and_commitments() {
+    for label in ["Submit", "Submit form", "Place order", "Complete order", "Confirm order", "Confirm payment", "Confirm purchase", "Sign document", "E-sign"] {
+        assert!(risky(label), "expected '{label}' to be guarded as risky");
+    }
+    for safe in ["Next", "Save draft", "Cancel", "Search", "First name", "Email address"] {
+        assert!(!risky(safe), "expected '{safe}' to remain allowed");
+    }
+}
+
+#[test]
+fn single_monitor_150_percent_dpi_round_trips() {
+    let mons = [MonitorSpec { left: 0, top: 0, right: 1920, bottom: 1080, scale: 1.5, primary: true }];
+    let pt = px_rect_to_pt_multi(&mons, 300, 150, 900, 450);
+    assert_eq!(pt, Rect::new(200.0, 100.0, 400.0, 200.0));
+    assert_eq!(pt_to_px_multi(&mons, 200.0, 100.0), (300, 150));
+    assert_eq!(rect_to_px_multi(&mons, pt), (300, 150, 900, 450));
+}
+
+#[test]
+fn mixed_dpi_dual_monitor_never_collides_and_round_trips() {
+    // Primary: 100% at [0,0..1920,1080]; Secondary: 150% to the right at [1920,0..4800,1620]
+    let mons = [
+        MonitorSpec { left: 0, top: 0, right: 1920, bottom: 1080, scale: 1.0, primary: true },
+        MonitorSpec { left: 1920, top: 0, right: 4800, bottom: 1620, scale: 1.5, primary: false },
+    ];
+    let p_logical = mons[0].logical_rect(1.0);
+    let s_logical = mons[1].logical_rect(1.0);
+    assert!(s_logical.x >= p_logical.max_x(), "secondary monitor must not overlap primary in logical space");
+
+    // Window inside secondary monitor at physical (2220, 300) -> (2820, 600)
+    let pt = px_rect_to_pt_multi(&mons, 2220, 300, 2820, 600);
+    assert_eq!(pt, Rect::new(2120.0, 200.0, 400.0, 200.0));
+    assert_eq!(pt_to_px_multi(&mons, 2120.0, 200.0), (2220, 300));
+    assert_eq!(rect_to_px_multi(&mons, pt), (2220, 300, 2820, 600));
+
+    // Negative offset monitor to the left of primary (125% scale)
+    let left_mons = [
+        MonitorSpec { left: -1600, top: 0, right: 0, bottom: 1000, scale: 1.25, primary: false },
+        MonitorSpec { left: 0, top: 0, right: 1920, bottom: 1080, scale: 1.0, primary: true },
+    ];
+    let lpt = px_rect_to_pt_multi(&left_mons, -1350, 250, -850, 500);
+    assert_eq!(pt_to_px_multi(&left_mons, lpt.x, lpt.y), (-1350, 250));
+}
+
+#[test]
+fn stale_control_id_reresolves_after_combobox_expansion() {
+    let initial = vec![
+        ("text field".into(), "Full name".into()),
+        ("combo box".into(), "Country".into()),
+        ("button".into(), "Open".into()),
+        ("checkbox".into(), "Accept updates".into()),
+        ("radio".into(), "Standard plan".into()),
+        ("button".into(), "Save draft".into()),
+    ];
+    // ComboBox opened and inserted 3 ListItem rows before "Accept updates".
+    let after = vec![
+        ("text field".into(), "Full name".into()),
+        ("combo box".into(), "Country".into()),
+        ("list item".into(), "India".into()),
+        ("list item".into(), "United States".into()),
+        ("list item".into(), "Germany".into()),
+        ("checkbox".into(), "Accept updates".into()),
+        ("radio".into(), "Standard plan".into()),
+        ("button".into(), "Save draft".into()),
+    ];
+    // Original id=4 ("Accept updates") must resolve to index 5, NOT index 3 ("United States").
+    assert_eq!(resolve_shifted_control(&initial, &after, 4), Some(5));
+    assert_eq!(resolve_shifted_control(&initial, &after, 5), Some(6));
+    assert_eq!(resolve_shifted_control(&initial, &after, 6), Some(7));
+    // Unshifted controls still hit directly.
+    assert_eq!(resolve_shifted_control(&initial, &after, 1), Some(0));
+}

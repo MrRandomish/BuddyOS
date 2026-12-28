@@ -56,7 +56,7 @@
 
     <section class="step" id="step-ai" data-name="Connect AI" aria-labelledby="h-2" hidden>
       <h1 id="h-2">Give me a brain</h1>
-      <p class="lead" id="ai-lead">Sign in with an AI account you have. Using GG Coder? You're already in.</p>
+      <p class="lead" id="ai-lead">Sign in with an AI account you already have, or paste an API key.</p>
       <div class="providers two" id="providers"></div>
       <div class="providers keys" id="key-providers" hidden></div>
       <form class="inline" id="code-form" hidden>
@@ -77,6 +77,10 @@
         </div>
       </form>
       <button class="link" type="button" id="key-toggle">Use an API key instead</button>
+      <div class="tts-row" id="model-analyze-row" style="margin-top:0.85rem;">
+        <button class="px btn" type="button" id="analyze-models-btn">Analyse Models</button>
+        <span class="note" id="model-analysis-status" role="status" style="margin:0;">Checks provider metadata only (0 tokens used).</span>
+      </div>
       <p class="error" id="login-error" role="alert" hidden></p>
       <p class="note">Your messages, and screenshots when you ask about the screen, go to the AI provider you pick, under its privacy policy.</p>
     </section>
@@ -225,16 +229,16 @@
   <span class="pen-keys" id="pen-keys"></span>
 </div>
 
-<script>window.ROAMIE_AUTOSOUND = true;</script>
-<script src="../roamies/core.js"></script>
-<script src="../roamies/theme.js"></script>
-<script src="../roamies/sfx.js"></script>
-<script src="../roamies/voice-out.js"></script>
-<script src="../roamies/jarvis.js"></script>
-<script src="../roamies/friday.js"></script>
-<script src="../roamies/ultron.js"></script>
-<script src="../roamies/people.js"></script>
-<script src="../roamies/10-dither.js"></script>
+<script>window.BUDDYOS_AUTOSOUND = true;</script>
+<script src="../buddyos/core.js"></script>
+<script src="../buddyos/theme.js"></script>
+<script src="../buddyos/sfx.js"></script>
+<script src="../buddyos/voice-out.js"></script>
+<script src="../buddyos/jarvis.js"></script>
+<script src="../buddyos/friday.js"></script>
+<script src="../buddyos/ultron.js"></script>
+<script src="../buddyos/people.js"></script>
+<script src="../buddyos/10-dither.js"></script>
 <script src="onboarding.js"></script>
 </body>
 </html>

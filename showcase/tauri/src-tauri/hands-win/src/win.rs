@@ -1,5 +1,5 @@
 // Windows on screen, the monitors they're on, and which app they belong to.
-use crate::logic::{app_matches, hands_off, main_window, Rect, Win};
+use crate::logic::{app_matches, hands_off, main_window, pt_to_px_multi, px_rect_to_pt_multi, rect_to_px_multi, MonitorSpec, Rect, Win};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::ffi::c_void;
@@ -7,9 +7,9 @@ use std::sync::{Mutex, OnceLock};
 use std::thread::sleep;
 use std::time::Duration;
 use windows::core::{BOOL, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, RECT, TRUE};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT, TRUE};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
-use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint, HDC, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO};
 use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
@@ -38,10 +38,15 @@ pub struct Mon {
     pub primary: bool,
 }
 
+fn to_specs(ms: &[Mon]) -> Vec<MonitorSpec> {
+    ms.iter().map(|m| MonitorSpec { left: m.px.left, top: m.px.top, right: m.px.right, bottom: m.px.bottom, scale: m.scale, primary: m.primary }).collect()
+}
+
 impl Mon {
     pub fn pt(&self) -> Rect {
-        let s = self.scale;
-        Rect::new(self.px.left as f64 / s, self.px.top as f64 / s, (self.px.right - self.px.left) as f64 / s, (self.px.bottom - self.px.top) as f64 / s)
+        let all = monitors();
+        let ps = all.iter().find(|m| m.primary).map_or(self.scale, |m| m.scale);
+        MonitorSpec { left: self.px.left, top: self.px.top, right: self.px.right, bottom: self.px.bottom, scale: self.scale, primary: self.primary }.logical_rect(ps)
     }
 }
 
@@ -69,36 +74,21 @@ pub fn primary() -> Mon {
     monitors().into_iter().find(|m| m.primary).unwrap_or(Mon { px: RECT { left: 0, top: 0, right: 1920, bottom: 1080 }, scale: 1.0, primary: true })
 }
 
-pub fn scale_at_px(x: i32, y: i32) -> f64 {
-    mon_info(unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) }).map_or(1.0, |m| m.scale)
-}
-
-/// A physical-pixel rect in screen points (by the monitor its middle is on).
+/// A physical-pixel rect in screen points using monitor-relative DPI offsets.
 pub fn px_to_pt(r: RECT) -> Rect {
-    let s = scale_at_px((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-    Rect::new(r.left as f64 / s, r.top as f64 / s, (r.right - r.left) as f64 / s, (r.bottom - r.top) as f64 / s)
-}
-
-/// The monitor a screen point is on (or the nearest one).
-fn mon_at_pt(x: f64, y: f64) -> Mon {
-    let ms = monitors();
-    let d = |m: &Mon| {
-        let r = m.pt();
-        let dx = (r.x - x).max(0.0).max(x - r.max_x());
-        let dy = (r.y - y).max(0.0).max(y - r.max_y());
-        dx.hypot(dy)
-    };
-    ms.into_iter().min_by(|a, b| d(a).total_cmp(&d(b))).unwrap_or_else(primary)
+    let specs = to_specs(&monitors());
+    px_rect_to_pt_multi(&specs, r.left, r.top, r.right, r.bottom)
 }
 
 pub fn pt_to_px(x: f64, y: f64) -> (i32, i32) {
-    let s = mon_at_pt(x, y).scale;
-    ((x * s).round() as i32, (y * s).round() as i32)
+    let specs = to_specs(&monitors());
+    pt_to_px_multi(&specs, x, y)
 }
 
 pub fn rect_to_px(r: Rect) -> RECT {
-    let s = mon_at_pt(r.mid_x(), r.mid_y()).scale;
-    RECT { left: (r.x * s).round() as i32, top: (r.y * s).round() as i32, right: (r.max_x() * s).round() as i32, bottom: (r.max_y() * s).round() as i32 }
+    let specs = to_specs(&monitors());
+    let (left, top, right, bottom) = rect_to_px_multi(&specs, r);
+    RECT { left, top, right, bottom }
 }
 
 // ---------- processes ----------
@@ -208,14 +198,14 @@ pub fn elevated_above_me(pid: u32) -> bool {
     el == Some(true)
 }
 
-/// Never point at Roamies itself (its overlay windows cover every screen).
-pub fn is_roamies(pid: u32, exe: &str) -> bool {
+/// Never point at BuddyOS itself (its overlay windows cover every screen).
+pub fn is_buddyos(pid: u32, exe: &str) -> bool {
     static ME: OnceLock<(u32, Option<u32>)> = OnceLock::new();
     let (me, parent) = *ME.get_or_init(|| {
         let me = std::process::id();
         (me, parent_pid(me))
     });
-    pid == me || Some(pid) == parent || ["roamies", "roamies-voice", "roamies-hands"].contains(&exe.to_lowercase().as_str())
+    pid == me || Some(pid) == parent || ["buddyos", "buddyos-voice", "buddyos-hands"].contains(&exe.to_lowercase().as_str())
 }
 
 // ---------- windows ----------
@@ -309,7 +299,7 @@ fn win_of(h: HWND, min: bool) -> Option<Win> {
         pid = real_pid(h, pid);
     }
     let (mut app, exe) = proc_names(pid);
-    if is_roamies(pid, &exe) {
+    if is_buddyos(pid, &exe) {
         return None;
     }
     if exe.eq_ignore_ascii_case("ApplicationFrameHost") && !title.is_empty() {
@@ -343,7 +333,7 @@ pub fn front_pid() -> Option<u32> {
         pid = real_pid(h, pid);
     }
     let (_, exe) = proc_names(pid);
-    (!is_roamies(pid, &exe)).then_some(pid)
+    (!is_buddyos(pid, &exe)).then_some(pid)
 }
 
 pub fn front_hands_off() -> Option<&'static str> {

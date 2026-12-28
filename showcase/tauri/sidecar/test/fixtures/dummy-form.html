@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>BuddyOS Local Dummy Form</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 2rem auto; background: #111317; color: #f2f3f5; }
+    label { display: block; margin-top: 0.9rem; font-size: 0.9rem; }
+    input, select, textarea { width: 100%; padding: 0.45rem; margin-top: 0.25rem; background: #181b23; color: #fff; border: 1px solid #323643; border-radius: 4px; }
+    .err { color: #f87171; font-size: 0.85rem; min-height: 1.2em; margin-top: 0.35rem; }
+    button { margin-top: 1.2rem; padding: 0.55rem 1.1rem; }
+  </style>
+</head>
+<body>
+  <h1>BuddyOS Local Test Form</h1>
+  <form id="demo-form" novalidate>
+    <label for="full-name">Full name *</label>
+    <input id="full-name" name="fullName" type="text" required />
+
+    <label for="email">Email address *</label>
+    <input id="email" name="email" type="email" required />
+
+    <label for="country">Country</label>
+    <select id="country" name="country">
+      <option value="">Select…</option>
+      <option value="India">India</option>
+      <option value="United States">United States</option>
+      <option value="Germany">Germany</option>
+    </select>
+
+    <label for="start-date">Start date</label>
+    <input id="start-date" name="startDate" type="date" />
+
+    <label><input id="agree" type="checkbox" /> Subscribe to updates</label>
+
+    <fieldset style="margin-top:0.9rem;border:1px solid #323643;">
+      <legend>Plan</legend>
+      <label><input name="plan" type="radio" value="Standard" /> Standard plan</label>
+      <label><input name="plan" type="radio" value="Pro" /> Pro plan</label>
+    </fieldset>
+
+    <label for="notes">Notes</label>
+    <textarea id="notes" rows="2"></textarea>
+
+    <div class="err" id="err" role="alert"></div>
+    <button type="submit" id="submit-btn">Submit application</button>
+  </form>
+  <script>
+    window.__submitted = false;
+    document.getElementById('demo-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      if (!email.includes('@')) {
+        document.getElementById('err').textContent = 'Invalid email address';
+        return;
+      }
+      document.getElementById('err').textContent = '';
+      window.__submitted = true;
+    });
+  </script>
+</body>
+</html>
