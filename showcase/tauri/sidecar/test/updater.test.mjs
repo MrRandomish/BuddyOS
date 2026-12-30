@@ -8,7 +8,7 @@ const validSha = createHash('sha256').update(payload).digest('hex').toUpperCase(
 const baseManifest = {
   version: '0.4.0',
   channel: 'stable',
-  url: 'https://github.com/rboost-pro/BuddyOS/releases/download/v0.4.0/BuddyOS_0.4.0_x64-setup.exe',
+  url: 'https://github.com/MrRandomish/BuddyOS/releases/download/v0.4.0/BuddyOS_0.4.0_x64-setup.exe',
   sha256: validSha,
   signature: 'sig_verified_placeholder_key_material',
 };

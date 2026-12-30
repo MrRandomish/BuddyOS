@@ -8,7 +8,7 @@ With Rust, Node.js 22+, the [Tauri prerequisites](https://v2.tauri.app/start/pre
 the Xcode Command Line Tools installed:
 
 ```bash
-git clone https://github.com/rboost-pro/BuddyOS.git
+git clone https://github.com/MrRandomish/BuddyOS.git
 cd BuddyOS/showcase/tauri
 (cd sidecar && npm ci && npm test)
 ./build.sh dev        # debug build

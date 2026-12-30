@@ -33,4 +33,4 @@ See [PRIVACY.md](PRIVACY.md) for a plain-language explanation of what data stays
 
 ## 7. Contact
 
-For questions or feedback, email [rudrakshpu8@gmail.com](mailto:rudrakshpu8@gmail.com) or [open an issue](https://github.com/rboost-pro/BuddyOS/issues).
+For questions or feedback, email [rudrakshpu8@gmail.com](mailto:rudrakshpu8@gmail.com) or [open an issue](https://github.com/MrRandomish/BuddyOS/issues).

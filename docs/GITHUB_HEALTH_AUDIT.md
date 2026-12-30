@@ -1,7 +1,7 @@
 # BuddyOS GitHub Health Audit
 
 **Date:** 2026-12-24  
-**Repository:** `https://github.com/rboost-pro/BuddyOS`  
+**Repository:** `https://github.com/MrRandomish/BuddyOS`  
 **Local baseline:** `master` @ `80c0be4` (`v0.3.0` tagged; `v0.1.0` & `v0.2.0` intact)
 
 > **Note:** GitHub CLI (`gh.exe`) is not installed on this machine, so remote GitHub Actions run logs and repository settings were not directly fetched. All findings below are verified directly against the actual local workflow files, `README.md`, and release archives.

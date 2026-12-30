@@ -1,7 +1,7 @@
 # BuddyOS GitHub Publication Report
 
 **Date:** 2026-12-24  
-**Repository:** `https://github.com/rboost-pro/BuddyOS`  
+**Repository:** `https://github.com/MrRandomish/BuddyOS`  
 **Verified CI baseline:** `b0d580bc08d529f2806757f54f92dd7e65dc95e4` (CI Run `51417957564`: Windows, Linux, and Sidecar jobs all **SUCCESS**)
 
 ## Local Archive Verification (`C:\Users\rudra\Downloads\BuddyOS-Releases\`)
@@ -16,7 +16,7 @@ Every release folder contains `Windows/`, `Linux/`, `macOS/`, `RELEASE_NOTES.md`
 
 ## Remote Actions Requiring Owner GitHub Auth (Not Executed Without `gh`/Token)
 
-- **GitHub Pages:** `GET /repos/rboost-pro/BuddyOS/pages` returns `404 Not Found`. Enable **Settings → Pages → Build and deployment → Source → GitHub Actions**, then rerun `pages.yml`.
-- **GitHub Releases:** `GET /repos/rboost-pro/BuddyOS/releases` returns `0` releases. Create releases for existing tags `v0.1.0`, `v0.2.0`, and `v0.3.0` and upload their verified `Windows/` installers, `SHA256SUMS.txt`, `RELEASE_NOTES.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, and `RELEASE_MANIFEST.md`.
-- **Repository About & Topics:** Set description, website URL (`https://rboost-pro.github.io/BuddyOS/` once Pages is live), and topics listed in `README.md`.
+- **GitHub Pages:** `GET /repos/MrRandomish/BuddyOS/pages` returns `404 Not Found`. Enable **Settings → Pages → Build and deployment → Source → GitHub Actions**, then rerun `pages.yml`.
+- **GitHub Releases:** `GET /repos/MrRandomish/BuddyOS/releases` returns `0` releases. Create releases for existing tags `v0.1.0`, `v0.2.0`, and `v0.3.0` and upload their verified `Windows/` installers, `SHA256SUMS.txt`, `RELEASE_NOTES.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, and `RELEASE_MANIFEST.md`.
+- **Repository About & Topics:** Set description, website URL (`https://mrrandomish.github.io/BuddyOS/` once Pages is live), and topics listed in `README.md`.
 - **Cross-Platform Builds:** Trigger **Actions → Cross-Platform Release Builds** for `v0.3.0`, `v0.2.0`, and `v0.1.0`.

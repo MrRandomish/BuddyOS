@@ -1,8 +1,8 @@
 # BuddyOS v0.3.0 GitHub Publication Report
 
 **Date:** 2026-12-23  
-**Repository:** `https://github.com/rboost-pro/BuddyOS`  
-**Remote:** `origin` → `https://github.com/rboost-pro/BuddyOS.git`
+**Repository:** `https://github.com/MrRandomish/BuddyOS`  
+**Remote:** `origin` → `https://github.com/MrRandomish/BuddyOS.git`
 
 ## Publication Status
 
@@ -35,13 +35,13 @@ Directory: `C:\Users\rudra\Downloads\BuddyOS-Releases\v0.3.0\`
 ## Manual Publication Options
 
 **Option 1 — GitHub Web UI:**  
-Open `https://github.com/rboost-pro/BuddyOS/releases/new?tag=v0.3.0`, set title **`BuddyOS v0.3.0`**, paste `RELEASE_NOTES_v0.3.0.md`, attach the 7 files above, and click **Publish release**.
+Open `https://github.com/MrRandomish/BuddyOS/releases/new?tag=v0.3.0`, set title **`BuddyOS v0.3.0`**, paste `RELEASE_NOTES_v0.3.0.md`, attach the 7 files above, and click **Publish release**.
 
 **Option 2 — GitHub CLI (after installing & authenticating `gh`):**
 
 ```powershell
 gh release create v0.3.0 `
-  --repo rboost-pro/BuddyOS `
+  --repo MrRandomish/BuddyOS `
   --target master `
   --title "BuddyOS v0.3.0" `
   --notes-file "C:\Users\rudra\Downloads\BuddyOS-Releases\v0.3.0\RELEASE_NOTES_v0.3.0.md" `

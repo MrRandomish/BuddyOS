@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-24  
 **Directory:** `website/` (`index.html`, `styles.css`, `app.js`, `README.md`)  
-**Deployment workflow:** `.github/workflows/pages.yml` (GitHub Pages URL once enabled: `https://rboost-pro.github.io/BuddyOS/`)
+**Deployment workflow:** `.github/workflows/pages.yml` (GitHub Pages URL once enabled: `https://mrrandomish.github.io/BuddyOS/`)
 
 ## Design & Technical Choices
 

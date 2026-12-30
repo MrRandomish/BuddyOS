@@ -116,4 +116,4 @@ Changes to this notice are made in this file on GitHub, so its history shows wha
 
 ## Questions
 
-Email [rudrakshpu8@gmail.com](mailto:rudrakshpu8@gmail.com) or [open an issue](https://github.com/rboost-pro/BuddyOS/issues).
+Email [rudrakshpu8@gmail.com](mailto:rudrakshpu8@gmail.com) or [open an issue](https://github.com/MrRandomish/BuddyOS/issues).

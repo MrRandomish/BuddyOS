@@ -6,7 +6,7 @@
 
 ## Hosting & Discovery
 
-- Hosted exclusively on **GitHub Releases** (`https://github.com/rboost-pro/BuddyOS/releases`) — never requires the developer's PC to stay online or expose any inbound port.
+- Hosted exclusively on **GitHub Releases** (`https://github.com/MrRandomish/BuddyOS/releases`) — never requires the developer's PC to stay online or expose any inbound port.
 - Static HTTPS update manifest checked periodically and on demand (`buddyos update --check`).
 - Duplicate notification suppression via `shouldNotifyUpdate(latestVersion, lastNotifiedVersion)`.
 

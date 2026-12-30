@@ -10,9 +10,9 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-6d5dfc.svg?style=for-the-badge" alt="AGPL-3.0 License"></a>
-  <a href="https://github.com/rboost-pro/BuddyOS/releases/latest"><img src="https://img.shields.io/badge/Release-v0.3.0-3b82f6?style=for-the-badge" alt="Latest Release v0.3.0"></a>
+  <a href="https://github.com/MrRandomish/BuddyOS/releases/latest"><img src="https://img.shields.io/badge/Release-v0.3.0-3b82f6?style=for-the-badge" alt="Latest Release v0.3.0"></a>
   <img src="https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS-1f2937?style=for-the-badge" alt="Windows, Linux, macOS">
-  <a href="https://rboost-pro.github.io/BuddyOS/"><img src="https://img.shields.io/badge/Website-Live-10b981?style=for-the-badge" alt="BuddyOS Website"></a>
+  <a href="https://mrrandomish.github.io/BuddyOS/"><img src="https://img.shields.io/badge/Website-Live-10b981?style=for-the-badge" alt="BuddyOS Website"></a>
 </p>
 
 BuddyOS is a local-first desktop AI companion built with **Tauri 2** and a lightweight **Node.js sidecar**. It lives in your system tray, responds to typed shortcuts, offline personality-specific wake words (**"Hey Jarvis"**, **"Hey Friday"**, **"Hey Ultron"**), or an independent **double-clap**, keeps memory isolated per project workspace, and works with both local models (Ollama / LM Studio) and cloud API keys.
@@ -64,7 +64,7 @@ Tauri 2 Shell (Rust)
 
 ## Official Website
 
-A multi-page static product website (**Home**, **Features**, **Personalities**, **Downloads**, **Documentation**, **Architecture**, **About**) lives in [`website/`](website/) and is deployed live at **[https://rboost-pro.github.io/BuddyOS/](https://rboost-pro.github.io/BuddyOS/)** via [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+A multi-page static product website (**Home**, **Features**, **Personalities**, **Downloads**, **Documentation**, **Architecture**, **About**) lives in [`website/`](website/) and is deployed live at **[https://mrrandomish.github.io/BuddyOS/](https://mrrandomish.github.io/BuddyOS/)** via [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
 
 <p align="center">
   <img src="docs/website-screenshots/home-desktop.png" width="49%" alt="BuddyOS website — Home">
@@ -75,9 +75,9 @@ A multi-page static product website (**Home**, **Features**, **Personalities**, 
 
 | Release | Target Commit | Windows x64 (NSIS) | Linux x64 (AppImage / `.deb`) | macOS (arm64 / x64 DMG) |
 | --- | --- | --- | --- | --- |
-| [**`v0.3.0`**](https://github.com/rboost-pro/BuddyOS/releases/tag/v0.3.0) (Latest) | `80c0be4` | Published & verified | Published (header & SHA-256 verified) | Published (unsigned; header & SHA-256 verified) |
-| [**`v0.2.0`**](https://github.com/rboost-pro/BuddyOS/releases/tag/v0.2.0) | `c246b28` | Published & verified | Published (header & SHA-256 verified) | Published (unsigned; header & SHA-256 verified) |
-| [**`v0.1.0`**](https://github.com/rboost-pro/BuddyOS/releases/tag/v0.1.0) | `8a1763c` | Published & verified | Published (header & SHA-256 verified) | Published (unsigned; header & SHA-256 verified) |
+| [**`v0.3.0`**](https://github.com/MrRandomish/BuddyOS/releases/tag/v0.3.0) (Latest) | `80c0be4` | Published & verified | Published (header & SHA-256 verified) | Published (unsigned; header & SHA-256 verified) |
+| [**`v0.2.0`**](https://github.com/MrRandomish/BuddyOS/releases/tag/v0.2.0) | `c246b28` | Published & verified | Published (header & SHA-256 verified) | Published (unsigned; header & SHA-256 verified) |
+| [**`v0.1.0`**](https://github.com/MrRandomish/BuddyOS/releases/tag/v0.1.0) | `8a1763c` | Published & verified | Published (header & SHA-256 verified) | Published (unsigned; header & SHA-256 verified) |
 
 ## Suggested Repository About & Topics
 
@@ -86,7 +86,7 @@ A multi-page static product website (**Home**, **Features**, **Personalities**, 
 
 ## Installation
 
-Download the latest release (`v0.3.0`) from [GitHub Releases](https://github.com/rboost-pro/BuddyOS/releases/latest) or the [official website](https://rboost-pro.github.io/BuddyOS/).
+Download the latest release (`v0.3.0`) from [GitHub Releases](https://github.com/MrRandomish/BuddyOS/releases/latest) or the [official website](https://mrrandomish.github.io/BuddyOS/).
 
 > **Unsigned-build notice:** Windows installers are unsigned (SmartScreen may prompt) and macOS DMGs use ad-hoc signing (Gatekeeper may warn). Always verify SHA-256 checksums against `SHA256SUMS.txt` before running.
 

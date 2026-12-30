@@ -15,7 +15,7 @@ Keep `buddyos.key` private and back it up securely. **Never** commit it or paste
 
 In `showcase/tauri/src-tauri/tauri.conf.json` under `plugins.updater`:
 - Set `pubkey` to the generated **public** key string (from `buddyos.key.pub`).
-- Set `endpoints` to your HTTPS hosted manifest URL on GitHub Releases (e.g. `https://github.com/rboost-pro/BuddyOS/releases/latest/download/latest.json`).
+- Set `endpoints` to your HTTPS hosted manifest URL on GitHub Releases (e.g. `https://github.com/MrRandomish/BuddyOS/releases/latest/download/latest.json`).
 - Set `bundle.createUpdaterArtifacts` to `true`.
 
 ## 3. Configure GitHub Actions Secrets

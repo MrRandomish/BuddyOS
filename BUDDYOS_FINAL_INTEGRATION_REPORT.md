@@ -44,7 +44,7 @@
 | Live Windows UIA multi-step test (`BuddyOSCuTestForm2.exe`) | **PASS** — `STALE_ID_FIX_VERIFIED_LIVE` (clicked **`Accept updates`**, not `United States`) |
 | Compiled release binary startup (disposable `BUDDYOS_DATA_DIR`) | **PASS** — `RELEASE_EXE_PID=19292`, `ALIVE_AFTER_4S=True`; created `settings.json`, `settings.json.bak`, `workspaces.json`, and `logs/2026-12-28.log`; cleanly terminated and temp dir deleted |
 | NSIS production installer (`showcase/tauri/build.sh`) | **PASS (pre-onboarding edit)** — `showcase/tauri/src-tauri/target/release/bundle/nsis/BuddyOS_0.3.0_x64-setup.exe` (`51,610,658` bytes / `49.22 MiB`), SHA-256 `F6AFA2CDC5516E0D7BC37481F14A4FF192FA7B871E6FA11B59D9D7E7B65E241E` |
-| Published GitHub Releases & Website (existing) | 3 releases (`v0.1.0`, `v0.2.0`, `v0.3.0`, 21 assets) on `rboost-pro/BuddyOS`; 7-page site live at `https://rboost-pro.github.io/BuddyOS/` (11 routes/assets `HTTP 200`) |
+| Published GitHub Releases & Website (existing) | 3 releases (`v0.1.0`, `v0.2.0`, `v0.3.0`, 21 assets) on `MrRandomish/BuddyOS`; 7-page site live at `https://mrrandomish.github.io/BuddyOS/` (11 routes/assets `HTTP 200`) |
 
 ---
 
