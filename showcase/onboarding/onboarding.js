@@ -1181,12 +1181,17 @@
     },
   };
 
+  let privacyAccepted = false;
+  const isPrivacyAccepted = () => privacyAccepted || state?.privacyConsent?.accepted === true;
+
   const ALL = [
     { name: 'welcome', enter: 'drop', next: "Let's go", onEnter: () => { look.render(); setTimeout(() => { if (at('welcome')) { act('wave'); quip('Hi there!'); } }, 650); } },
     // Windows: the voice download is optional, so it can be skipped.
     { name: 'perms', enter: 'materialize', next: 'Continue', onEnter: perms.enter, onLeave: perms.leave, ready: () => perms.done(), get skip() { return !isMac(); } },
     // Why the model matters (BuddyOS isn't a chatbot): read before picking one.
     { name: 'brain', enter: 'drop', next: 'Got it', onEnter: () => setTimeout(() => { if (at('brain')) quip('I need a good brain!'); }, 650) },
+    // Essential privacy consent BEFORE connecting any AI provider or running chat (cannot be auto-unlocked by stuckTimer).
+    { name: 'privacy', enter: 'crt', next: 'Continue', mandatory: true, ready: () => isPrivacyAccepted(), onEnter: () => { nav(); } },
     { name: 'ai', enter: 'crt', next: 'Continue', onEnter: ai.enter, onLeave: ai.leave, ready: () => !!state?.connected, skip: true },
     { name: 'voice', enter: 'materialize', next: 'Continue', onEnter: replies.enter, onLeave: replies.leave, ready: () => replies.ready(), skip: true },
     { name: 'demo', enter: 'crt', next: 'Continue', onEnter: demo.enter, onLeave: demo.leave },
@@ -1229,7 +1234,7 @@
     send({ type: 'ob_step', step: i });
     enter(STEPS[i].enter);
     STEPS[i].onEnter?.();
-    if (STEPS[i].ready) stuckTimer = setTimeout(() => { escape = true; nav(); }, 25000);
+    if (STEPS[i].ready && !STEPS[i].mandatory) stuckTimer = setTimeout(() => { escape = true; nav(); }, 25000);
     nav();
     const h = sections[i].querySelector('h1');
     h.tabIndex = -1; h.focus({ preventScroll: true });
@@ -1450,6 +1455,34 @@
         }, 150);
       }
     };
+  }
+
+  // First-run privacy acknowledgement (unchecked by default; telemetry is never bundled).
+  const privacyAck = $('privacy-ack-checkbox');
+  const privacyBtn = $('privacy-accept-btn');
+  const privacyToggle = $('privacy-policy-toggle');
+  const privacyDetails = $('privacy-policy-details');
+  const privacyStatus = $('privacy-consent-status');
+  if (privacyToggle && privacyDetails) {
+    privacyToggle.addEventListener('click', () => {
+      privacyDetails.hidden = !privacyDetails.hidden;
+      privacyToggle.textContent = privacyDetails.hidden ? 'Read full summary' : 'Hide summary';
+    });
+  }
+  if (privacyAck && privacyBtn) {
+    privacyBtn.disabled = !privacyAck.checked;
+    privacyAck.addEventListener('change', () => {
+      privacyBtn.disabled = !privacyAck.checked;
+      if (!privacyAck.checked && privacyStatus) privacyStatus.textContent = '';
+    });
+    privacyBtn.addEventListener('click', () => {
+      if (!privacyAck.checked) return;
+      privacyAccepted = true;
+      const acceptedAt = new Date().toISOString();
+      if (privacyStatus) privacyStatus.textContent = 'Privacy Policy v1.0.0 acknowledged.';
+      try { if (typeof send === 'function') send({ type: 'privacy_consent', version: '1.0.0', telemetry: false, acceptedAt }); } catch {}
+      nav();
+    });
   }
 
   // Model capability analysis trigger (metadata-only by default — zero token spend).

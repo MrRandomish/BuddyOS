@@ -61,7 +61,10 @@ const PANEL_SHUT_MS: u64 = 150;
 static PANEL_FROM_BOTTOM: AtomicBool = AtomicBool::new(false);
 
 fn panel_open_js() -> String {
-    format!("window.__panelOpen&&__panelOpen({})", PANEL_FROM_BOTTOM.load(Ordering::SeqCst))
+    format!(
+        "window.__panelOpen&&__panelOpen({})",
+        PANEL_FROM_BOTTOM.load(Ordering::SeqCst)
+    )
 }
 
 struct Sidecar(Mutex<Option<ChildStdin>>);
@@ -84,7 +87,6 @@ fn hide_console(cmd: &mut Command) -> &mut Command {
     }
     cmd
 }
-
 
 /// The voice helper is drawing the cursor-form sidekick (buddy.swift), so the page needs far fewer cursor updates.
 static BUDDY_ON: AtomicBool = AtomicBool::new(false);
@@ -204,10 +206,16 @@ fn mods_down() -> u8 {
     // kCGEventSourceStateCombinedSessionState
     let flags = unsafe { CGEventSourceFlagsState(0) };
     // Shift, Control, Alternate, Command and SecondaryFn in CGEventFlags. Caps Lock is a state, not a key held.
-    [(0x2_0000, tap::SHIFT), (0x4_0000, tap::CONTROL), (0x8_0000, tap::OPTION), (0x10_0000, tap::COMMAND), (0x80_0000, tap::OTHER_MOD)]
-        .iter()
-        .filter(|(flag, _)| flags & flag != 0)
-        .fold(0, |m, (_, bit)| m | bit)
+    [
+        (0x2_0000, tap::SHIFT),
+        (0x4_0000, tap::CONTROL),
+        (0x8_0000, tap::OPTION),
+        (0x10_0000, tap::COMMAND),
+        (0x80_0000, tap::OTHER_MOD),
+    ]
+    .iter()
+    .filter(|(flag, _)| flags & flag != 0)
+    .fold(0, |m, (_, bit)| m | bit)
 }
 /// Whether any key that isn't a modifier, or a mouse button, is down. Only asked while a tap is under way.
 #[cfg(target_os = "macos")]
@@ -218,7 +226,10 @@ fn other_input_down() -> bool {
         fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
     }
     // Virtual key codes 54 to 63 are the modifiers (Command, Shift, Caps Lock, Option, Control, their right twins, Fn).
-    unsafe { (0..5).any(|b| CGEventSourceButtonState(0, b)) || (0..128u16).any(|k| !(54..=63).contains(&k) && CGEventSourceKeyState(0, k)) }
+    unsafe {
+        (0..5).any(|b| CGEventSourceButtonState(0, b))
+            || (0..128u16).any(|k| !(54..=63).contains(&k) && CGEventSourceKeyState(0, k))
+    }
 }
 #[cfg(target_os = "windows")]
 fn vk_down(vk: i32) -> bool {
@@ -232,15 +243,24 @@ fn vk_down(vk: i32) -> bool {
 fn mods_down() -> u8 {
     // VK_CONTROL, VK_LMENU (left Alt), VK_SHIFT, VK_LWIN, VK_RWIN. VK_RMENU (right Alt) is AltGr on many layouts,
     // reported as Ctrl+Alt: never the pair's Alt, and held it spoils a tap (as in voice-win's keys.rs).
-    [(0x11, tap::CONTROL), (0xA4, tap::OPTION), (0x10, tap::SHIFT), (0x5B, tap::COMMAND), (0x5C, tap::COMMAND), (0xA5, tap::OTHER_MOD)]
-        .iter()
-        .filter(|(vk, _)| vk_down(*vk))
-        .fold(0, |m, (_, bit)| m | bit)
+    [
+        (0x11, tap::CONTROL),
+        (0xA4, tap::OPTION),
+        (0x10, tap::SHIFT),
+        (0x5B, tap::COMMAND),
+        (0x5C, tap::COMMAND),
+        (0xA5, tap::OTHER_MOD),
+    ]
+    .iter()
+    .filter(|(vk, _)| vk_down(*vk))
+    .fold(0, |m, (_, bit)| m | bit)
 }
 /// Mouse buttons (0x01 to 0x06) and every key but the modifiers.
 #[cfg(target_os = "windows")]
 fn other_input_down() -> bool {
-    (0x01..=0xFE).filter(|vk| !matches!(vk, 0x10..=0x12 | 0x5B | 0x5C | 0xA0..=0xA5)).any(vk_down)
+    (0x01..=0xFE)
+        .filter(|vk| !matches!(vk, 0x10..=0x12 | 0x5B | 0x5C | 0xA0..=0xA5))
+        .any(vk_down)
 }
 #[cfg(target_os = "linux")]
 fn mods_down() -> u8 {
@@ -315,9 +335,18 @@ fn buddy(app: AppHandle, window: WebviewWindow, msg: Value) -> bool {
         }
         if on {
             // Page px to global points: one points space across screens on macOS.
-            let (Ok(pos), Ok(scale)) = (window.inner_position(), window.scale_factor()) else { return false };
+            let (Ok(pos), Ok(scale)) = (window.inner_position(), window.scale_factor()) else {
+                return false;
+            };
             let o = pos.to_logical::<f64>(scale);
-            for (k, d) in [("x", o.x), ("l", o.x), ("r", o.x), ("y", o.y), ("t", o.y), ("b", o.y)] {
+            for (k, d) in [
+                ("x", o.x),
+                ("l", o.x),
+                ("r", o.x),
+                ("y", o.y),
+                ("t", o.y),
+                ("b", o.y),
+            ] {
                 if let Some(v) = msg.get(k).and_then(Value::as_f64) {
                     msg[k] = json!(v + d);
                 }
@@ -348,8 +377,52 @@ fn to_sidekick_buddy(app: &AppHandle, msg: &Value) {
     }
 }
 
+fn is_sidecar_msg_allowed(label: &str, msg: &Value) -> bool {
+    let msg_type = msg.get("type").and_then(|v| v.as_str()).unwrap_or("");
+    if msg_type.is_empty() {
+        return false;
+    }
+    if label == "panel" {
+        return msg_type.starts_with("panel_")
+            || matches!(msg_type, "menu" | "copy_bind" | "copy_problem" | "open_link" | "privacy_status");
+    }
+    if label == "onboarding" {
+        return msg_type.starts_with("ob_")
+            || msg_type.starts_with("chat_")
+            || matches!(
+                msg_type,
+                "answer" | "copy_problem" | "copy_bind" | "cli"
+                    | "set_keys" | "set_actions" | "set_login"
+                    | "privacy_consent" | "privacy_status" | "analyze_models" | "open_link"
+            );
+    }
+    if is_overlay(label) {
+        if msg_type == "menu" {
+            // Only allow cancelling/stopping an active reply from the overlay
+            return msg.get("id").and_then(|v| v.as_str()) == Some("stop");
+        }
+        return msg_type.starts_with("draw_")
+            || msg_type.starts_with("ink_")
+            || msg_type.starts_with("list_")
+            || matches!(
+                msg_type,
+                "answer" | "ask_stage" | "ui_ready" | "auto_listen" | "quiz_done"
+                    | "card_image" | "feedback" | "reply_said" | "listen_cancel" | "user_click" | "open_link"
+                    | "agent_stop" | "agent_answer" | "agent_open" | "agent_folder" | "agent_dismiss"
+                    | "avatar_pin" | "buddy_done" | "ask_open" | "ask_close"
+            );
+    }
+    false
+}
+
 #[tauri::command]
-fn sidecar_send(app: AppHandle, msg: Value) {
+fn sidecar_send(app: AppHandle, window: WebviewWindow, msg: Value) {
+    let label = window.label();
+    if !is_sidecar_msg_allowed(label, &msg) {
+        let msg_type = msg.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        eprintln!("[ipc] blocked disallowed sidecar_send type='{msg_type}' from window='{label}'");
+        return;
+    }
     to_sidecar(&app, &msg);
 }
 
@@ -388,9 +461,15 @@ fn set_typing(app: AppHandle, window: WebviewWindow, on: bool) {
                 let hwnd = h.0 as isize;
                 let fg = GetForegroundWindow();
                 if fg != hwnd {
-                    let fg_tid = if fg != 0 { GetWindowThreadProcessId(fg, std::ptr::null_mut()) } else { 0 };
+                    let fg_tid = if fg != 0 {
+                        GetWindowThreadProcessId(fg, std::ptr::null_mut())
+                    } else {
+                        0
+                    };
                     let my_tid = GetCurrentThreadId();
-                    let attached = fg_tid != 0 && fg_tid != my_tid && AttachThreadInput(my_tid, fg_tid, 1) != 0;
+                    let attached = fg_tid != 0
+                        && fg_tid != my_tid
+                        && AttachThreadInput(my_tid, fg_tid, 1) != 0;
                     BringWindowToTop(hwnd);
                     SetForegroundWindow(hwnd);
                     SetActiveWindow(hwnd);
@@ -433,8 +512,15 @@ fn set_typing(app: AppHandle, window: WebviewWindow, on: bool) {
 
 /// Runs the voice helper in a one-shot permission mode and returns what it printed.
 fn helper_perms(args: &[&str]) -> Value {
-    let Some(bin) = voice_binary() else { return json!({ "type": "perms", "unsupported": true }) };
-    let out = match hide_console(&mut Command::new(bin)).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output() {
+    let Some(bin) = voice_binary() else {
+        return json!({ "type": "perms", "unsupported": true });
+    };
+    let out = match hide_console(&mut Command::new(bin))
+        .args(args)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+    {
         Ok(o) => o,
         Err(e) => return json!({ "type": "perms", "error": true, "spawn": e.to_string() }),
     };
@@ -462,10 +548,14 @@ fn exit_json(code: Option<i32>, signal: Option<i32>) -> Value {
         v["hex"] = json!(format!("{:#010X}", c as u32));
     }
     let meaning = match code.map(|c| c as u32) {
-        Some(0xC000_001D) => Some("illegal instruction: the CPU lacks an instruction the helper uses"),
+        Some(0xC000_001D) => {
+            Some("illegal instruction: the CPU lacks an instruction the helper uses")
+        }
         Some(0xC000_0135) => Some("a DLL it needs is missing"),
         Some(0xC000_007B) => Some("a DLL it loaded is the wrong build"),
-        Some(0xC000_0139) => Some("a DLL it loaded is missing a function (often an old Visual C++ runtime)"),
+        Some(0xC000_0139) => {
+            Some("a DLL it loaded is missing a function (often an old Visual C++ runtime)")
+        }
         Some(0xC000_0005) => Some("access violation (crashed)"),
         Some(0xC000_0409) => Some("stack buffer overrun or fast-fail (crashed)"),
         _ => None,
@@ -485,14 +575,26 @@ mod exit_tests {
         let v = exit_json(Some(0xC000_001Du32 as i32), None);
         assert_eq!(v["code"], json!(-1073741795));
         assert_eq!(v["hex"], json!("0xC000001D"));
-        assert!(v["meaning"].as_str().unwrap().starts_with("illegal instruction"));
-        assert_eq!(exit_json(Some(0xC000_0135u32 as i32), None)["meaning"], json!("a DLL it needs is missing"));
+        assert!(v["meaning"]
+            .as_str()
+            .unwrap()
+            .starts_with("illegal instruction"));
+        assert_eq!(
+            exit_json(Some(0xC000_0135u32 as i32), None)["meaning"],
+            json!("a DLL it needs is missing")
+        );
     }
 
     #[test]
     fn plain_exits_and_signals_stay_plain() {
-        assert_eq!(exit_json(Some(1), None), json!({ "code": 1, "signal": null }));
-        assert_eq!(exit_json(None, Some(4)), json!({ "code": null, "signal": 4 }));
+        assert_eq!(
+            exit_json(Some(1), None),
+            json!({ "code": 1, "signal": null })
+        );
+        assert_eq!(
+            exit_json(None, Some(4)),
+            json!({ "code": null, "signal": 4 })
+        );
     }
 }
 
@@ -510,7 +612,10 @@ fn diagnostics(app: &AppHandle) -> Value {
         })
         .collect();
     let rect = |r: tauri::Rect| {
-        let (p, z) = (r.position.to_physical::<f64>(1.0), r.size.to_physical::<f64>(1.0));
+        let (p, z) = (
+            r.position.to_physical::<f64>(1.0),
+            r.size.to_physical::<f64>(1.0),
+        );
         json!([p.x, p.y, z.width, z.height])
     };
     let panel = app.get_webview_window(PANEL_LABEL).map(|w| {
@@ -522,7 +627,11 @@ fn diagnostics(app: &AppHandle) -> Value {
         perms["accessibility"] = json!(accessibility(false));
     }
     // Windows and Linux: every microphone, the default one and the format it records in (voice-win --devices).
-    let mics = if cfg!(any(windows, target_os = "linux")) { helper_perms(&["--devices"]) } else { Value::Null };
+    let mics = if cfg!(any(windows, target_os = "linux")) {
+        helper_perms(&["--devices"])
+    } else {
+        Value::Null
+    };
     json!({
         "type": "diagnostics",
         "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
@@ -543,17 +652,27 @@ fn diagnostics(app: &AppHandle) -> Value {
 
 /// Accessibility (reading and controlling other apps) is checked by the hands helper.
 fn accessibility(prompt: bool) -> &'static str {
-    let Some(bin) = helper_binary("buddyos-hands") else { return "unknown" };
+    let Some(bin) = helper_binary("buddyos-hands") else {
+        return "unknown";
+    };
     let mut cmd = Command::new(bin);
     cmd.arg("trusted");
     if prompt {
         cmd.arg("--prompt");
     }
-    let ok = cmd.stdin(Stdio::null()).stderr(Stdio::null()).output().ok()
+    let ok = cmd
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()
         .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())
         .and_then(|v| v.get("trusted").and_then(Value::as_bool))
         .unwrap_or(false);
-    if ok { "granted" } else { "unknown" }
+    if ok {
+        "granted"
+    } else {
+        "unknown"
+    }
 }
 
 #[tauri::command]
@@ -561,7 +680,9 @@ async fn perm_status() -> Value {
     // Windows: only the microphone privacy switch, read by the voice helper. Linux has no switch: the helper says
     // whether there's a microphone at all.
     if cfg!(windows) || cfg!(target_os = "linux") {
-        return tauri::async_runtime::spawn_blocking(|| helper_perms(&["--perms"])).await.unwrap_or(Value::Null);
+        return tauri::async_runtime::spawn_blocking(|| helper_perms(&["--perms"]))
+            .await
+            .unwrap_or(Value::Null);
     }
     if !cfg!(target_os = "macos") {
         return json!({ "type": "perms", "unsupported": true });
@@ -578,7 +699,9 @@ async fn perm_status() -> Value {
 /// Shows the system prompt for one permission (mic waits for the answer), then returns the new state.
 #[tauri::command]
 async fn perm_request(kind: String) -> Value {
-    if !cfg!(target_os = "macos") || !["mic", "speech", "screen", "accessibility"].contains(&kind.as_str()) {
+    if !cfg!(target_os = "macos")
+        || !["mic", "speech", "screen", "accessibility"].contains(&kind.as_str())
+    {
         return json!({ "type": "perms", "unsupported": true });
     }
     if kind == "accessibility" {
@@ -592,22 +715,37 @@ async fn perm_request(kind: String) -> Value {
         .await
         .unwrap_or(Value::Null);
     }
-    tauri::async_runtime::spawn_blocking(move || helper_perms(&["--request", &kind])).await.unwrap_or(Value::Null)
+    tauri::async_runtime::spawn_blocking(move || helper_perms(&["--request", &kind]))
+        .await
+        .unwrap_or(Value::Null)
 }
 
 /// Opens one Privacy & Security pane in System Settings.
 #[tauri::command]
 fn open_settings(pane: String) {
-    const PANES: [&str; 6] = ["Privacy_Microphone", "Privacy_SpeechRecognition", "Privacy_ScreenCapture", "Privacy_FilesAndFolders", "Privacy_AllFiles", "Privacy_Accessibility"];
+    const PANES: [&str; 6] = [
+        "Privacy_Microphone",
+        "Privacy_SpeechRecognition",
+        "Privacy_ScreenCapture",
+        "Privacy_FilesAndFolders",
+        "Privacy_AllFiles",
+        "Privacy_Accessibility",
+    ];
     // explorer hands ms-settings: links to the Settings app. Taskbar: where BuddyOS' tray icon is switched on.
     if cfg!(windows) && (pane == "privacy-microphone" || pane == "taskbar") {
-        let _ = hide_console(&mut Command::new("explorer")).arg(format!("ms-settings:{pane}")).spawn();
+        let _ = hide_console(&mut Command::new("explorer"))
+            .arg(format!("ms-settings:{pane}"))
+            .spawn();
         return;
     }
     if !cfg!(target_os = "macos") || !PANES.contains(&pane.as_str()) {
         return;
     }
-    let _ = Command::new("open").arg(format!("x-apple.systempreferences:com.apple.preference.security?{pane}")).spawn();
+    let _ = Command::new("open")
+        .arg(format!(
+            "x-apple.systempreferences:com.apple.preference.security?{pane}"
+        ))
+        .spawn();
 }
 
 /// Takes one throwaway screenshot to prove Screen Recording really works, not just that it's switched on.
@@ -617,7 +755,9 @@ async fn screen_check() -> Value {
         return json!({ "unsupported": true });
     }
     tauri::async_runtime::spawn_blocking(|| {
-        let Some(bin) = helper_binary("buddyos-hands") else { return json!({ "unsupported": true }) };
+        let Some(bin) = helper_binary("buddyos-hands") else {
+            return json!({ "unsupported": true });
+        };
         Command::new(bin)
             .arg("screencheck")
             .stdin(Stdio::null())
@@ -639,12 +779,20 @@ fn perm_guide(app: AppHandle, kind: Option<String>) {
     stop_perm_guide(&app);
     #[cfg(target_os = "macos")]
     {
-        let Some(kind) = kind.filter(|k| k == "accessibility" || k == "screen") else { return };
-        let Some(bin) = helper_binary("buddyos-hands") else { return };
+        let Some(kind) = kind.filter(|k| k == "accessibility" || k == "screen") else {
+            return;
+        };
+        let Some(bin) = helper_binary("buddyos-hands") else {
+            return;
+        };
         // The BuddyOS.app around this binary; a dev build has none, so the panel shows text only.
         let bundle = std::env::current_exe()
             .ok()
-            .and_then(|e| e.ancestors().find(|p| p.extension().is_some_and(|x| x == "app")).map(|p| p.to_string_lossy().into_owned()))
+            .and_then(|e| {
+                e.ancestors()
+                    .find(|p| p.extension().is_some_and(|x| x == "app"))
+                    .map(|p| p.to_string_lossy().into_owned())
+            })
             .unwrap_or_default();
         let child = Command::new(bin)
             .args(["guide", &kind, &bundle])
@@ -666,7 +814,12 @@ fn perm_guide(app: AppHandle, kind: Option<String>) {
 }
 
 fn stop_perm_guide(app: &AppHandle) {
-    let old = app.state::<PermGuide>().0.lock().ok().and_then(|mut g| g.take());
+    let old = app
+        .state::<PermGuide>()
+        .0
+        .lock()
+        .ok()
+        .and_then(|mut g| g.take());
     if let Some(mut c) = old {
         let _ = c.kill();
         let _ = c.wait();
@@ -683,7 +836,9 @@ fn focus_guide(app: AppHandle) {
 /// The guide steps aside while its showcase draws on the desktop (on: true), so no card lands on it, then comes back.
 #[tauri::command]
 fn guide_aside(app: AppHandle, on: bool) {
-    let Some(w) = app.get_webview_window(ONBOARDING_LABEL) else { return };
+    let Some(w) = app.get_webview_window(ONBOARDING_LABEL) else {
+        return;
+    };
     if on {
         let _ = w.hide();
     } else {
@@ -725,7 +880,9 @@ fn onboarding_finish(app: AppHandle, text: String) {
     if let Some(w) = app.get_webview_window(ONBOARDING_LABEL) {
         let _ = w.close();
     }
-    let tray = app.tray_by_id("buddyos").and_then(|t| t.rect().ok().flatten());
+    let tray = app
+        .tray_by_id("buddyos")
+        .and_then(|t| t.rect().ok().flatten());
     let app2 = app.clone();
     // Let the guide window finish closing first, so the drop-in is the only thing moving.
     thread::spawn(move || {
@@ -736,7 +893,12 @@ fn onboarding_finish(app: AppHandle, text: String) {
 }
 
 fn intro_at_tray(app: &AppHandle, tray: Option<tauri::Rect>, text: &str) {
-    let overlays: Vec<WebviewWindow> = app.webview_windows().into_iter().filter(|(l, _)| is_overlay(l)).map(|(_, w)| w).collect();
+    let overlays: Vec<WebviewWindow> = app
+        .webview_windows()
+        .into_iter()
+        .filter(|(l, _)| is_overlay(l))
+        .map(|(_, w)| w)
+        .collect();
     // Tray icon centre in physical px; without it, aim for the right end of the main screen's menu bar.
     let point = tray.map(|r| {
         let s = 1.0;
@@ -745,10 +907,17 @@ fn intro_at_tray(app: &AppHandle, tray: Option<tauri::Rect>, text: &str) {
         (p.x + z.width / 2.0, p.y + z.height / 2.0)
     });
     for w in &overlays {
-        let (Ok(pos), Ok(size), Ok(scale)) = (w.inner_position(), w.inner_size(), w.scale_factor()) else { continue };
+        let (Ok(pos), Ok(size), Ok(scale)) = (w.inner_position(), w.inner_size(), w.scale_factor())
+        else {
+            continue;
+        };
         let (x0, y0, x1) = (pos.x as f64, pos.y as f64, pos.x as f64 + size.width as f64);
         let x = match point {
-            Some((px, py)) if px >= x0 && px < x1 && py >= y0 - 50.0 && py < y0 + size.height as f64 => (px - x0) / scale,
+            Some((px, py))
+                if px >= x0 && px < x1 && py >= y0 - 50.0 && py < y0 + size.height as f64 =>
+            {
+                (px - x0) / scale
+            }
             Some(_) => continue,
             None => size.width as f64 / scale - 120.0,
         };
@@ -808,7 +977,9 @@ const PANEL_H: f64 = 560.0;
 /// Plays the panel's close animation, then hides it (unless it was opened again meanwhile). why: what closed it,
 /// for the log (blur, icon, esc, panel).
 pub(crate) fn hide_panel(app: &AppHandle, why: &'static str) {
-    let Some(w) = app.get_webview_window(PANEL_LABEL) else { return };
+    let Some(w) = app.get_webview_window(PANEL_LABEL) else {
+        return;
+    };
     if !w.is_visible().unwrap_or(false) || PANEL_CLOSING.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -851,29 +1022,38 @@ fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
         }
     }
     // The click that took focus away (and so hid it) is the same one asking to toggle: leave it closed.
-    if toggle && PANEL_BLURRED.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_millis(400)) {
+    if toggle
+        && PANEL_BLURRED
+            .lock()
+            .unwrap()
+            .is_some_and(|t| t.elapsed() < Duration::from_millis(400))
+    {
         return;
     }
     let w = match existing {
         Some(w) => w,
         None => {
-            let b = WebviewWindowBuilder::new(app, PANEL_LABEL, WebviewUrl::App("panel/index.html".into()))
-                .title("BuddyOS")
-                .inner_size(PANEL_W, PANEL_H)
-                .resizable(false)
-                .maximizable(false)
-                .minimizable(false)
-                .decorations(false)
-                // macOS: the first click acts even while another app is active, instead of only activating BuddyOS.
-                .accept_first_mouse(true)
-                .always_on_top(true)
-                .skip_taskbar(true)
-                .visible_on_all_workspaces(true)
-                // Transparent, so it opens and closes as its own shape (panel.css draws the frame).
-                // No native shadow: macOS works it out from the drawn pixels and would trail the animation.
-                .transparent(true)
-                .shadow(false)
-                .visible(false);
+            let b = WebviewWindowBuilder::new(
+                app,
+                PANEL_LABEL,
+                WebviewUrl::App("panel/index.html".into()),
+            )
+            .title("BuddyOS")
+            .inner_size(PANEL_W, PANEL_H)
+            .resizable(false)
+            .maximizable(false)
+            .minimizable(false)
+            .decorations(false)
+            // macOS: the first click acts even while another app is active, instead of only activating BuddyOS.
+            .accept_first_mouse(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .visible_on_all_workspaces(true)
+            // Transparent, so it opens and closes as its own shape (panel.css draws the frame).
+            // No native shadow: macOS works it out from the drawn pixels and would trail the animation.
+            .transparent(true)
+            .shadow(false)
+            .visible(false);
             match b.build() {
                 Ok(w) => {
                     #[cfg(target_os = "macos")]
@@ -894,7 +1074,10 @@ fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
             }
         }
     };
-    let rect = rect.or_else(|| app.tray_by_id("buddyos").and_then(|t| t.rect().ok().flatten()));
+    let rect = rect.or_else(|| {
+        app.tray_by_id("buddyos")
+            .and_then(|t| t.rect().ok().flatten())
+    });
     PANEL_FROM_BOTTOM.store(place_panel(app, &w, rect), Ordering::SeqCst);
     PANEL_GEN.fetch_add(1, Ordering::SeqCst);
     PANEL_CLOSING.store(false, Ordering::SeqCst);
@@ -916,21 +1099,31 @@ fn place_panel(app: &AppHandle, w: &WebviewWindow, rect: Option<tauri::Rect>) ->
     // The icon is in pixels of its own screen; the lookup takes pixels on Windows and points on macOS.
     let k = tray_scale(app);
     let monitor = match icon {
-        Some((x, y, iw, ih)) => app.monitor_from_point((x + iw / 2.0) / k, (y + ih / 2.0) / k).ok().flatten(),
+        Some((x, y, iw, ih)) => app
+            .monitor_from_point((x + iw / 2.0) / k, (y + ih / 2.0) / k)
+            .ok()
+            .flatten(),
         None => None,
     }
     .or_else(|| app.primary_monitor().ok().flatten());
     let Some(m) = monitor else { return false };
     let s = m.scale_factor();
     let wa = m.work_area();
-    let (ax, ay, aw, ah) = (wa.position.x as f64, wa.position.y as f64, wa.size.width as f64, wa.size.height as f64);
+    let (ax, ay, aw, ah) = (
+        wa.position.x as f64,
+        wa.position.y as f64,
+        wa.size.width as f64,
+        wa.size.height as f64,
+    );
     let gap = 6.0 * s;
     let margin = 8.0 * s;
     let h = (PANEL_H * s).min(ah - 2.0 * margin);
     let pw = PANEL_W * s;
     set_panel_size(w, pw, h, s);
     let (cx, y, above) = match icon {
-        Some((x, y, iw, ih)) if y + ih / 2.0 < ay + ah / 2.0 => (x + iw / 2.0, (y + ih).max(ay) + gap, false),
+        Some((x, y, iw, ih)) if y + ih / 2.0 < ay + ah / 2.0 => {
+            (x + iw / 2.0, (y + ih).max(ay) + gap, false)
+        }
         Some((x, y, iw, _)) => (x + iw / 2.0, y.min(ay + ah) - h - gap, true),
         None => (ax + aw - pw / 2.0 - margin, ay + gap, false),
     };
@@ -954,23 +1147,31 @@ fn set_panel_position(w: &WebviewWindow, x: f64, y: f64, s: f64) {
 // Retina screen matched the screen to its right, or none at all.
 #[cfg(target_os = "macos")]
 fn tray_scale(app: &AppHandle) -> f64 {
+    use objc2::msg_send;
     use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
-    use objc2::msg_send;
     let read = |t: &tauri::tray::TrayIcon| {
         t.with_inner_tray_icon(|t| unsafe {
             let item = t.ns_status_item()?;
-            let button: *mut AnyObject = msg_send![Retained::as_ptr(&item) as *mut AnyObject, button];
-            if button.is_null() { return None; }
+            let button: *mut AnyObject =
+                msg_send![Retained::as_ptr(&item) as *mut AnyObject, button];
+            if button.is_null() {
+                return None;
+            }
             let win: *mut AnyObject = msg_send![button, window];
-            if win.is_null() { return None; }
+            if win.is_null() {
+                return None;
+            }
             let k: f64 = msg_send![win, backingScaleFactor];
             Some(k)
         })
         .ok()
         .flatten()
     };
-    app.tray_by_id("buddyos").and_then(|t| read(&t)).filter(|k| *k > 0.0).unwrap_or(1.0)
+    app.tray_by_id("buddyos")
+        .and_then(|t| read(&t))
+        .filter(|k| *k > 0.0)
+        .unwrap_or(1.0)
 }
 #[cfg(not(target_os = "macos"))]
 fn tray_scale(_app: &AppHandle) -> f64 {
@@ -978,11 +1179,17 @@ fn tray_scale(_app: &AppHandle) -> f64 {
 }
 #[cfg(not(target_os = "macos"))]
 fn set_panel_size(w: &WebviewWindow, pw: f64, h: f64, _s: f64) {
-    let _ = w.set_size(tauri::PhysicalSize::new(pw.round() as u32, h.round() as u32));
+    let _ = w.set_size(tauri::PhysicalSize::new(
+        pw.round() as u32,
+        h.round() as u32,
+    ));
 }
 #[cfg(not(target_os = "macos"))]
 fn set_panel_position(w: &WebviewWindow, x: f64, y: f64, _s: f64) {
-    let _ = w.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    let _ = w.set_position(tauri::PhysicalPosition::new(
+        x.round() as i32,
+        y.round() as i32,
+    ));
 }
 
 // ---------- setup guide window ----------
@@ -992,7 +1199,11 @@ fn set_panel_position(w: &WebviewWindow, x: f64, y: f64, _s: f64) {
 fn set_dock(app: &AppHandle, visible: bool) {
     #[cfg(target_os = "macos")]
     {
-        let policy = if visible { tauri::ActivationPolicy::Regular } else { tauri::ActivationPolicy::Accessory };
+        let policy = if visible {
+            tauri::ActivationPolicy::Regular
+        } else {
+            tauri::ActivationPolicy::Accessory
+        };
         if let Err(e) = app.set_activation_policy(policy) {
             eprintln!("dock icon {}: {e}", if visible { "on" } else { "off" });
         }
@@ -1014,9 +1225,17 @@ fn open_onboarding(app: &AppHandle, mode: Option<&str>) {
         }
         return;
     }
-    let url = if chat { "onboarding/index.html?mode=chat" } else { "onboarding/index.html" };
+    let url = if chat {
+        "onboarding/index.html?mode=chat"
+    } else {
+        "onboarding/index.html"
+    };
     let mut b = WebviewWindowBuilder::new(app, ONBOARDING_LABEL, WebviewUrl::App(url.into()))
-        .title(if chat { "Get to know you" } else { "Welcome to BuddyOS" })
+        .title(if chat {
+            "Get to know you"
+        } else {
+            "Welcome to BuddyOS"
+        })
         .inner_size(780.0, 540.0)
         .resizable(false)
         .maximizable(false)
@@ -1028,7 +1247,9 @@ fn open_onboarding(app: &AppHandle, mode: Option<&str>) {
         .background_color(tauri::window::Color(5, 16, 18, 255));
     #[cfg(target_os = "macos")]
     {
-        b = b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
+        b = b
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true);
     }
     match b.build() {
         Ok(w) => {
@@ -1060,7 +1281,10 @@ fn activate_app(app: &AppHandle) {
 fn activate_window(app: &AppHandle, label: &str) {
     #[cfg(target_os = "macos")]
     {
-        let ptr = app.get_webview_window(label).and_then(|w| w.ns_window().ok()).map(|p| p as usize);
+        let ptr = app
+            .get_webview_window(label)
+            .and_then(|w| w.ns_window().ok())
+            .map(|p| p as usize);
         let _ = app.run_on_main_thread(move || unsafe {
             use objc2::runtime::{AnyObject, Bool};
             use objc2::{class, msg_send};
@@ -1107,7 +1331,11 @@ fn shows_answer(msg: &Value) -> bool {
 /// The cursor in global points (macOS) or physical pixels (Windows): the units monitor_from_point takes.
 fn cursor_global(app: &AppHandle) -> Option<(f64, f64)> {
     let cur = app.cursor_position().ok()?;
-    let s = app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor());
+    let s = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map_or(1.0, |m| m.scale_factor());
     Some(cursor_from_raw(cur.x, cur.y, s))
 }
 
@@ -1123,7 +1351,9 @@ fn cursor_from_raw(x: f64, y: f64, primary_scale: f64) -> (f64, f64) {
 
 /// The first thing a drawing marks on the real screen, [x, y, w, h] in global screen points.
 fn point_target(msg: &Value) -> Option<[f64; 4]> {
-    if msg.get("kind").and_then(Value::as_str) != Some("agent") || msg.pointer("/e/type").and_then(Value::as_str) != Some("draw") {
+    if msg.get("kind").and_then(Value::as_str) != Some("agent")
+        || msg.pointer("/e/type").and_then(Value::as_str) != Some("draw")
+    {
         return None;
     }
     let beats = msg.pointer("/e/beats")?.as_array()?;
@@ -1145,14 +1375,20 @@ fn follow_cursor(app: &AppHandle) {
 
 /// Move the sidekick's overlay to the screen containing (x, y) (cursor_global's units), if it isn't there.
 fn move_sidekick_to(app: &AppHandle, x: f64, y: f64) {
-    let Some(label) = SIDEKICK_OVERLAY.lock().unwrap().clone() else { return };
-    let Some(w) = app.get_webview_window(&label) else { return };
+    let Some(label) = SIDEKICK_OVERLAY.lock().unwrap().clone() else {
+        return;
+    };
+    let Some(w) = app.get_webview_window(&label) else {
+        return;
+    };
     // The Wayland host owns its own surface; a Tauri overlay only exists after a fallback.
     #[cfg(target_os = "linux")]
     if LINUX_OVERLAY.lock().unwrap().is_some() {
         return;
     }
-    let Ok(Some(mon)) = app.monitor_from_point(x, y) else { return };
+    let Ok(Some(mon)) = app.monitor_from_point(x, y) else {
+        return;
+    };
     if let Ok(Some(now)) = w.current_monitor() {
         if now.position() == mon.position() && now.size() == mon.size() {
             return;
@@ -1232,7 +1468,11 @@ fn spawn_overlay_host(app: &AppHandle) -> tauri::Result<bool> {
     let exe = std::env::current_exe()?;
     let dir = exe.parent().map(PathBuf::from).unwrap_or_default();
     let host = dir.join("buddyos-overlay");
-    let host = if host.is_file() { host } else { dir.join("roamies-overlay") }; // legacy bundle fallback
+    let host = if host.is_file() {
+        host
+    } else {
+        dir.join("roamies-overlay")
+    }; // legacy bundle fallback
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Some(v) = std::env::var_os("BUDDYOS_DIST").or_else(|| std::env::var_os("ROAMIES_DIST")) {
         candidates.push(PathBuf::from(v));
@@ -1248,12 +1488,17 @@ fn spawn_overlay_host(app: &AppHandle) -> tauri::Result<bool> {
         return Ok(false);
     };
     if !host.is_file() {
-        eprintln!("overlay: host binary not found at {}, using the ordinary overlay", host.display());
+        eprintln!(
+            "overlay: host binary not found at {}, using the ordinary overlay",
+            host.display()
+        );
         HOST_DISABLED.store(true, Ordering::SeqCst);
         return Ok(false);
     }
     if !overlay_host_supported(&host) {
-        eprintln!("overlay: this compositor has no layer-shell support, using the ordinary overlay");
+        eprintln!(
+            "overlay: this compositor has no layer-shell support, using the ordinary overlay"
+        );
         HOST_DISABLED.store(true, Ordering::SeqCst);
         return Ok(false);
     }
@@ -1290,7 +1535,12 @@ fn spawn_overlay_host(app: &AppHandle) -> tauri::Result<bool> {
                 match serde_json::from_str::<serde_json::Value>(&line) {
                     Ok(v) if v.get("type").and_then(|t| t.as_str()) == Some("sidecar_send") => {
                         if let Some(msg) = v.get("msg") {
-                            to_sidecar(&app2, msg);
+                            if is_sidecar_msg_allowed("overlay-wayland", msg) {
+                                to_sidecar(&app2, msg);
+                            } else {
+                                let msg_type = msg.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                                eprintln!("[ipc] blocked disallowed wayland overlay sidecar_send type='{msg_type}'");
+                            }
                         }
                     }
                     Ok(_) => {}
@@ -1354,14 +1604,22 @@ fn build_overlays(app: &AppHandle) -> tauri::Result<()> {
     let ids = app.state::<Roster>().0.lock().unwrap().clone();
     let n = monitors.len().max(1);
     for (i, mon) in monitors.iter().enumerate() {
-        let mine: Vec<String> = ids.iter().enumerate().filter(|(j, _)| j % n == i).map(|(_, id)| format!("{id:?}")).collect();
+        let mine: Vec<String> = ids
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| j % n == i)
+            .map(|(_, id)| format!("{id:?}"))
+            .collect();
         if mine.is_empty() {
             continue;
         }
         let scale = mon.scale_factor();
         let pos = mon.position().to_logical::<f64>(scale);
         let size = mon.size().to_logical::<f64>(scale);
-        let init = format!("window.ROAMIE_ONLY=[{}];window.BUDDYOS_AUTOSOUND=true;window.ROAMIE_UNIT=400;", mine.join(","));
+        let init = format!(
+            "window.ROAMIE_ONLY=[{}];window.BUDDYOS_AUTOSOUND=true;window.ROAMIE_UNIT=400;",
+            mine.join(",")
+        );
         // Linux: the page reports its click areas (host.js). Linux and Windows: the window stops a pixel short of the
         // screen, as one of exactly its size is taken for a fullscreen app (GNOME then hides its top bar; Windows
         // draws a strip by an auto-hidden taskbar, #58).
@@ -1398,7 +1656,9 @@ fn build_overlays(app: &AppHandle) -> tauri::Result<()> {
             .initialization_script(init);
         // Linux: a fixed size from the start, so it's never resizable as it maps (fix_overlay_size, #78).
         #[cfg(target_os = "linux")]
-        let b = b.min_inner_size(size.width, size.height).max_inner_size(size.width, size.height);
+        let b = b
+            .min_inner_size(size.width, size.height)
+            .max_inner_size(size.width, size.height);
         let w = b.build()?;
         w.set_ignore_cursor_events(true)?;
         #[cfg(target_os = "linux")]
@@ -1445,7 +1705,9 @@ fn full_frame_rate(w: &WebviewWindow) {
     let _ = w.with_webview(|wv| unsafe {
         use objc2::runtime::{AnyClass, AnyObject, Bool};
         use objc2::{msg_send, sel};
-        let Some(cls) = AnyClass::get(c"WKPreferences") else { return };
+        let Some(cls) = AnyClass::get(c"WKPreferences") else {
+            return;
+        };
         let ok: Bool = msg_send![cls, respondsToSelector: sel!(_features)];
         if !ok.as_bool() {
             return;
@@ -1466,7 +1728,10 @@ fn full_frame_rate(w: &WebviewWindow) {
                 continue;
             }
             let c: *const std::ffi::c_char = msg_send![key, UTF8String];
-            if !c.is_null() && std::ffi::CStr::from_ptr(c).to_bytes() == b"PreferPageRenderingUpdatesNear60FPSEnabled" {
+            if !c.is_null()
+                && std::ffi::CStr::from_ptr(c).to_bytes()
+                    == b"PreferPageRenderingUpdatesNear60FPSEnabled"
+            {
                 let _: () = msg_send![prefs, _setEnabled: Bool::NO, forFeature: f];
             }
         }
@@ -1559,7 +1824,9 @@ fn refresh_screen_notches() -> bool {
     use objc2::{msg_send, sel};
     let mut out = Vec::new();
     unsafe {
-        let Some(cls) = AnyClass::get(c"NSScreen") else { return false };
+        let Some(cls) = AnyClass::get(c"NSScreen") else {
+            return false;
+        };
         let screens: *mut AnyObject = msg_send![cls, screens];
         if screens.is_null() {
             return false;
@@ -1608,7 +1875,9 @@ fn refresh_screen_notches() -> bool {
 #[cfg(target_os = "macos")]
 fn notch_js(x: f64, w: f64, h: f64) -> String {
     let all = SCREEN_NOTCHES.lock().unwrap();
-    let hit = all.iter().find(|s| (s.frame_x - x).abs() <= 1.0 && (s.frame_w - w).abs() <= 1.0 && (s.frame_h - h).abs() <= 1.0);
+    let hit = all.iter().find(|s| {
+        (s.frame_x - x).abs() <= 1.0 && (s.frame_w - w).abs() <= 1.0 && (s.frame_h - h).abs() <= 1.0
+    });
     match hit.and_then(|s| s.notch) {
         Some((nx, nw, nh)) => format!("{{x:{nx:.1},w:{nw:.1},h:{nh:.1}}}"),
         None => "null".into(),
@@ -1627,7 +1896,8 @@ fn safe_js(mon: &tauri::Monitor) -> String {
     let (p, z, wa) = (mon.position(), mon.size(), mon.work_area());
     let top = (wa.position.y - p.y).max(0) as f64 / s;
     let left = (wa.position.x - p.x).max(0) as f64 / s;
-    let bottom = ((p.y + z.height as i32) - (wa.position.y + wa.size.height as i32)).max(0) as f64 / s;
+    let bottom =
+        ((p.y + z.height as i32) - (wa.position.y + wa.size.height as i32)).max(0) as f64 / s;
     let right = ((p.x + z.width as i32) - (wa.position.x + wa.size.width as i32)).max(0) as f64 / s;
     // origin: this screen's top-left in global points, so the page can place things given in screen
     // coordinates (like the window being captured).
@@ -1648,13 +1918,25 @@ struct Screen {
 static BUILT_FOR: Mutex<Vec<Screen>> = Mutex::new(Vec::new());
 
 fn screens(monitors: &[tauri::Monitor]) -> Vec<Screen> {
-    monitors.iter().map(|m| Screen { pos: (m.position().x, m.position().y), size: (m.size().width, m.size().height), scale: m.scale_factor() }).collect()
+    monitors
+        .iter()
+        .map(|m| Screen {
+            pos: (m.position().x, m.position().y),
+            size: (m.size().width, m.size().height),
+            scale: m.scale_factor(),
+        })
+        .collect()
 }
 
 /// Why the overlays need building again, or None. `have` overlays are open and `roster` BuddyOS want one each, at
 /// most one per screen. Never with no screens: while the only display sleeps macOS lists none (it lists active
 /// displays), and the overlays already made are kept for when it wakes.
-fn overlays_stale(built: &[Screen], now: &[Screen], have: usize, roster: usize) -> Option<&'static str> {
+fn overlays_stale(
+    built: &[Screen],
+    now: &[Screen],
+    have: usize,
+    roster: usize,
+) -> Option<&'static str> {
     if now.is_empty() {
         None
     } else if have < roster.min(now.len()) {
@@ -1691,15 +1973,27 @@ fn watch_screens(app: AppHandle) {
             // Notches only change with the screens, so this 3 s pass keeps the cache that safe_js reads.
             #[cfg(target_os = "macos")]
             if refresh_screen_notches() {
-                to_sidecar(&app2, &json!({ "type": "notch_screen", "on": HAS_NOTCH.load(Ordering::SeqCst) }));
+                to_sidecar(
+                    &app2,
+                    &json!({ "type": "notch_screen", "on": HAS_NOTCH.load(Ordering::SeqCst) }),
+                );
             }
-            let Ok(monitors) = app2.available_monitors() else { return };
+            let Ok(monitors) = app2.available_monitors() else {
+                return;
+            };
             let now = screens(&monitors);
-            let have = app2.webview_windows().keys().filter(|l| is_overlay(l)).count();
+            let have = app2
+                .webview_windows()
+                .keys()
+                .filter(|l| is_overlay(l))
+                .count();
             let roster = app2.state::<Roster>().0.lock().unwrap().len();
             let built = BUILT_FOR.lock().unwrap().clone();
             if let Some(why) = overlays_stale(&built, &now, have, roster) {
-                eprintln!("[overlays] building them again: {why} ({} screens, {have} overlays)", now.len());
+                eprintln!(
+                    "[overlays] building them again: {why} ({} screens, {have} overlays)",
+                    now.len()
+                );
                 if let Err(e) = build_overlays(&app2) {
                     eprintln!("[overlays] couldn't build them: {e}");
                 }
@@ -1734,7 +2028,15 @@ fn pump_cursor(app: AppHandle) {
         // The type-to-ask shortcut: a quick tap of its two modifier keys. Not while the setup guide is open (its
         // Shortcuts step is where the pair is picked, and its chat has a field of its own).
         let chord = WRITE_CHORD.load(Ordering::Relaxed);
-        if chord != 0 && tap.step(chord, mods_down(), other_input_down, start.elapsed().as_millis() as u64) && !ONBOARDING.load(Ordering::Relaxed) {
+        if chord != 0
+            && tap.step(
+                chord,
+                mods_down(),
+                other_input_down,
+                start.elapsed().as_millis() as u64,
+            )
+            && !ONBOARDING.load(Ordering::Relaxed)
+        {
             to_sidecar(&app, &json!({ "type": "write_tap" }));
         }
         // A drawing waits for a click: report each press (where, when) to the overlays, which check it hit the mark.
@@ -1748,15 +2050,22 @@ fn pump_cursor(app: AppHandle) {
                         if !is_overlay(&label) {
                             continue;
                         }
-                        let (Ok(pos), Ok(scale)) = (w.inner_position(), w.scale_factor()) else { continue };
+                        let (Ok(pos), Ok(scale)) = (w.inner_position(), w.scale_factor()) else {
+                            continue;
+                        };
                         #[cfg(target_os = "macos")]
                         let (x, y) = {
                             let o = pos.to_logical::<f64>(scale);
                             (cur.0 - o.x, cur.1 - o.y)
                         };
                         #[cfg(not(target_os = "macos"))]
-                        let (x, y) = ((cur.0 - pos.x as f64) / scale, (cur.1 - pos.y as f64) / scale);
-                        let _ = w.eval(format!("window.__roamieClick&&__roamieClick({x:.1},{y:.1},{t:.1})"));
+                        let (x, y) = (
+                            (cur.0 - pos.x as f64) / scale,
+                            (cur.1 - pos.y as f64) / scale,
+                        );
+                        let _ = w.eval(format!(
+                            "window.__roamieClick&&__roamieClick({x:.1},{y:.1},{t:.1})"
+                        ));
                     }
                 }
             }
@@ -1771,9 +2080,15 @@ fn pump_cursor(app: AppHandle) {
         }
         // Each monitor query is a round trip to the main thread, so the main screen's scale is looked up rarely.
         if n % 240 == 1 {
-            primary_scale = app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor());
+            primary_scale = app
+                .primary_monitor()
+                .ok()
+                .flatten()
+                .map_or(1.0, |m| m.scale_factor());
         }
-        let Ok(raw) = app.cursor_position() else { continue };
+        let Ok(raw) = app.cursor_position() else {
+            continue;
+        };
         // Cursor still: nothing new to send, so skip the per-window lookups (each is a main-thread round trip).
         if (raw.x, raw.y) == last_raw && n % 240 != 1 {
             continue;
@@ -1789,7 +2104,9 @@ fn pump_cursor(app: AppHandle) {
                     let _ = w.eval(safe_js(&mon));
                 }
             }
-            let (Ok(pos), Ok(scale)) = (w.inner_position(), w.scale_factor()) else { continue };
+            let (Ok(pos), Ok(scale)) = (w.inner_position(), w.scale_factor()) else {
+                continue;
+            };
             // In the overlay's CSS px. macOS: global points minus the window's origin in points (screens
             // can have different scales). Windows: physical pixels, scaled by this window's screen.
             #[cfg(target_os = "macos")]
@@ -1798,13 +2115,18 @@ fn pump_cursor(app: AppHandle) {
                 (cur.0 - o.x, cur.1 - o.y)
             };
             #[cfg(not(target_os = "macos"))]
-            let (x, y) = ((cur.0 - pos.x as f64) / scale, (cur.1 - pos.y as f64) / scale);
+            let (x, y) = (
+                (cur.0 - pos.x as f64) / scale,
+                (cur.1 - pos.y as f64) / scale,
+            );
             if sent.get(&label) == Some(&(x, y)) {
                 continue;
             }
             sent.insert(label.clone(), (x, y));
             let t = start.elapsed().as_secs_f64() * 1000.0;
-            let _ = w.eval(format!("window.__roamiePtr&&__roamiePtr({x:.1},{y:.1},{t:.1})"));
+            let _ = w.eval(format!(
+                "window.__roamiePtr&&__roamiePtr({x:.1},{y:.1},{t:.1})"
+            ));
         }
     });
 }
@@ -1819,14 +2141,27 @@ fn menu_items(app: &AppHandle, items: &[Value]) -> tauri::Result<Vec<Box<dyn IsM
             continue;
         }
         let label = it.get("label").and_then(Value::as_str).unwrap_or("");
-        let id = it.get("id").and_then(Value::as_str).map(str::to_owned).unwrap_or_else(|| format!("sub:{label}"));
+        let id = it
+            .get("id")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("sub:{label}"));
         let enabled = it.get("enabled").and_then(Value::as_bool).unwrap_or(true);
         if let Some(children) = it.get("items").and_then(Value::as_array) {
             let kids = menu_items(app, children)?;
             let refs: Vec<&dyn IsMenuItem<Wry>> = kids.iter().map(|b| b.as_ref()).collect();
-            out.push(Box::new(Submenu::with_id_and_items(app, id, label, enabled, &refs)?));
+            out.push(Box::new(Submenu::with_id_and_items(
+                app, id, label, enabled, &refs,
+            )?));
         } else if let Some(checked) = it.get("checked").and_then(Value::as_bool) {
-            out.push(Box::new(CheckMenuItem::with_id(app, id, label, enabled, checked, None::<&str>)?));
+            out.push(Box::new(CheckMenuItem::with_id(
+                app,
+                id,
+                label,
+                enabled,
+                checked,
+                None::<&str>,
+            )?));
         } else {
             let accel = it.get("accel").and_then(Value::as_str);
             out.push(Box::new(MenuItem::with_id(app, id, label, enabled, accel)?));
@@ -1836,24 +2171,31 @@ fn menu_items(app: &AppHandle, items: &[Value]) -> tauri::Result<Vec<Box<dyn IsM
 }
 
 fn set_menu(app: &AppHandle, items: &[Value]) {
-    let Some(tray) = app.tray_by_id("buddyos") else { return };
+    let Some(tray) = app.tray_by_id("buddyos") else {
+        return;
+    };
     let built = menu_items(app, items).and_then(|kids| {
         let refs: Vec<&dyn IsMenuItem<Wry>> = kids.iter().map(|b| b.as_ref()).collect();
         Menu::with_items(app, &refs)
     });
     match built {
-        Ok(menu) => { let _ = tray.set_menu(Some(menu)); }
+        Ok(menu) => {
+            let _ = tray.set_menu(Some(menu));
+        }
         Err(e) => eprintln!("menu build failed: {e}"),
     }
 }
 
 fn fallback_menu(app: &AppHandle, status: &str) {
-    set_menu(app, &[
-        json!({ "id": "status", "label": status, "enabled": false }),
-        json!({ "sep": true }),
-        json!({ "id": "restart", "label": "Restart BuddyOS" }),
-        json!({ "id": "quit", "label": "Quit BuddyOS" }),
-    ]);
+    set_menu(
+        app,
+        &[
+            json!({ "id": "status", "label": status, "enabled": false }),
+            json!({ "sep": true }),
+            json!({ "id": "restart", "label": "Restart BuddyOS" }),
+            json!({ "id": "quit", "label": "Quit BuddyOS" }),
+        ],
+    );
 }
 
 // ---------- bundled helpers ----------
@@ -1861,7 +2203,11 @@ fn fallback_menu(app: &AppHandle, status: &str) {
 /// A bundled helper next to the app binary (Contents/MacOS on macOS).
 fn helper_binary(name: &str) -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    let p = exe.parent()?.join(if cfg!(windows) { format!("{name}.exe") } else { name.to_string() });
+    let p = exe.parent()?.join(if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_string()
+    });
     p.is_file().then_some(p)
 }
 
@@ -1916,11 +2262,16 @@ fn login_item(app: &AppHandle, set: Option<bool>) {
     #[cfg(target_os = "linux")]
     let exe = linux::appimage().unwrap_or(exe);
     let exe_s = exe.to_string_lossy().replace('\\', "/");
-    let installed = !exe_s.contains("/target/") && !exe_s.starts_with("/Volumes/") && !exe_s.contains("/AppTranslocation/") && !exe_s.starts_with("/tmp/");
+    let installed = !exe_s.contains("/target/")
+        && !exe_s.starts_with("/Volumes/")
+        && !exe_s.contains("/AppTranslocation/")
+        && !exe_s.starts_with("/tmp/");
     #[cfg(target_os = "macos")]
     let (supported, on, approval) = {
         use objc2_service_management::{SMAppService, SMAppServiceStatus};
-        let in_apps = exe_s.starts_with("/Applications/") || exe_s.contains("/Applications/BuddyOS.app/") || exe_s.contains("/Applications/Roamies.app/");
+        let in_apps = exe_s.starts_with("/Applications/")
+            || exe_s.contains("/Applications/BuddyOS.app/")
+            || exe_s.contains("/Applications/Roamies.app/");
         if !objc2::available!(macos = 13.0) || !installed || !in_apps {
             (false, false, false)
         } else {
@@ -1928,12 +2279,20 @@ fn login_item(app: &AppHandle, set: Option<bool>) {
             unsafe {
                 let svc = SMAppService::mainAppService();
                 match set {
-                    Some(true) if svc.status() != SMAppServiceStatus::Enabled => { let _ = svc.registerAndReturnError(); }
-                    Some(false) if svc.status() != SMAppServiceStatus::NotRegistered => { let _ = svc.unregisterAndReturnError(); }
+                    Some(true) if svc.status() != SMAppServiceStatus::Enabled => {
+                        let _ = svc.registerAndReturnError();
+                    }
+                    Some(false) if svc.status() != SMAppServiceStatus::NotRegistered => {
+                        let _ = svc.unregisterAndReturnError();
+                    }
                     _ => {}
                 }
                 let st = svc.status();
-                (true, st == SMAppServiceStatus::Enabled || st == SMAppServiceStatus::RequiresApproval, st == SMAppServiceStatus::RequiresApproval)
+                (
+                    true,
+                    st == SMAppServiceStatus::Enabled || st == SMAppServiceStatus::RequiresApproval,
+                    st == SMAppServiceStatus::RequiresApproval,
+                )
             }
         }
     };
@@ -1942,13 +2301,27 @@ fn login_item(app: &AppHandle, set: Option<bool>) {
         // The per-user Run key: what Task Manager's Startup apps lists and can switch off.
         const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
         use std::os::windows::process::CommandExt;
-        let reg = |args: &[&str]| Command::new("reg").args(args).creation_flags(0x0800_0000).stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
+        let reg = |args: &[&str]| {
+            Command::new("reg")
+                .args(args)
+                .creation_flags(0x0800_0000)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        };
         if !installed {
             (false, false, false)
         } else {
             match set {
-                Some(true) => { let v = format!("\"{}\"", exe.display()); reg(&["add", KEY, "/v", "BuddyOS", "/t", "REG_SZ", "/d", &v, "/f"]); }
-                Some(false) => { reg(&["delete", KEY, "/v", "BuddyOS", "/f"]); }
+                Some(true) => {
+                    let v = format!("\"{}\"", exe.display());
+                    reg(&["add", KEY, "/v", "BuddyOS", "/t", "REG_SZ", "/d", &v, "/f"]);
+                }
+                Some(false) => {
+                    reg(&["delete", KEY, "/v", "BuddyOS", "/f"]);
+                }
                 None => {}
             }
             (true, reg(&["query", KEY, "/v", "BuddyOS"]), false)
@@ -1960,19 +2333,37 @@ fn login_item(app: &AppHandle, set: Option<bool>) {
         (supported, on, false)
     };
     #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
-    let (supported, on, approval) = { let _ = (set, installed); (false, false, false) };
-    to_sidecar(app, &json!({ "type": "login_item_status", "supported": supported, "on": on, "approval": approval }));
+    let (supported, on, approval) = {
+        let _ = (set, installed);
+        (false, false, false)
+    };
+    to_sidecar(
+        app,
+        &json!({ "type": "login_item_status", "supported": supported, "on": on, "approval": approval }),
+    );
 }
 
-/// Whether the updater has at least one configured endpoint (release builds without update infrastructure leave it empty).
+/// Whether the updater has both valid HTTPS endpoints and a non-empty public key (fail closed when either is missing).
 fn updater_configured(app: &AppHandle) -> bool {
-    app.config()
-        .plugins
-        .0
-        .get("updater")
-        .and_then(|u| u.get("endpoints"))
+    let Some(updater) = app.config().plugins.0.get("updater") else {
+        return false;
+    };
+    let has_https_endpoint = updater
+        .get("endpoints")
         .and_then(Value::as_array)
-        .is_some_and(|e| !e.is_empty())
+        .is_some_and(|e| {
+            let endpoints: Vec<&str> = e.iter().filter_map(Value::as_str).map(str::trim).collect();
+            !endpoints.is_empty()
+                && endpoints.len() == e.len()
+                && endpoints
+                    .iter()
+                    .all(|s| s.starts_with("https://") && s.len() > "https://".len())
+        });
+    let has_pubkey = updater
+        .get("pubkey")
+        .and_then(Value::as_str)
+        .is_some_and(|k| !k.trim().is_empty());
+    has_https_endpoint && has_pubkey
 }
 
 /// Checks the signed update feed (latest.json on the newest GitHub release). With `install`, downloads,
@@ -2004,7 +2395,10 @@ fn update(app: &AppHandle, install: bool) {
         };
         match found {
             Ok(None) => status("none", json!({})),
-            Ok(Some(u)) if !install => status("available", json!({ "version": u.version, "page": by_page })),
+            Ok(Some(u)) if !install => status(
+                "available",
+                json!({ "version": u.version, "page": by_page }),
+            ),
             #[cfg(target_os = "linux")]
             Ok(Some(u)) if by_page => {
                 linux::open_releases_page();
@@ -2032,7 +2426,10 @@ async fn tokio_sleep(d: Duration) {
 
 fn handle_sidecar(app: &AppHandle, msg: Value) {
     match msg.get("type").and_then(Value::as_str) {
-        Some("update") => update(app, msg.get("install").and_then(Value::as_bool) == Some(true)),
+        Some("update") => update(
+            app,
+            msg.get("install").and_then(Value::as_bool) == Some(true),
+        ),
         Some("login_item") => login_item(app, msg.get("on").and_then(Value::as_bool)),
         Some("menu") => {
             if let Some(items) = msg.get("items").and_then(Value::as_array) {
@@ -2055,7 +2452,10 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
             thread::spawn(move || to_sidecar(&app, &diagnostics(&app)));
         }
         // A drawing is on a window (or isn't any more): the voice helper reports clicks there that change the screen.
-        Some("watch_clicks") => to_voice(app, &json!({ "cmd": "watch_clicks", "on": msg.get("on").and_then(Value::as_bool) == Some(true) })),
+        Some("watch_clicks") => to_voice(
+            app,
+            &json!({ "cmd": "watch_clicks", "on": msg.get("on").and_then(Value::as_bool) == Some(true) }),
+        ),
         Some("quit") => app.exit(0),
         Some("onboard") => {
             if let Some(m) = msg.get("msg") {
@@ -2068,12 +2468,18 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
                 if let Some(accel) = msg.get(which).and_then(Value::as_str) {
                     if let Err(e) = set_hotkey(slot, accel) {
                         eprintln!("{which} shortcut {accel}: {e}");
-                        to_sidecar(app, &json!({ "type": "keybind_error", "which": which, "accel": accel, "error": e }));
+                        to_sidecar(
+                            app,
+                            &json!({ "type": "keybind_error", "which": which, "accel": accel, "error": e }),
+                        );
                     }
                 }
             }
             if let Some(mods) = msg.get("talk").and_then(Value::as_array) {
-                let mods: Vec<String> = mods.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
+                let mods: Vec<String> = mods
+                    .iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect();
                 if mods.len() == 2 {
                     *app.state::<TalkChord>().0.lock().unwrap() = mods.clone();
                     to_voice(app, &json!({ "cmd": "chord", "mods": mods }));
@@ -2081,18 +2487,29 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
             }
             // The type-to-ask pair; none sent (Wayland) switches the tap off.
             let write = msg.get("write").and_then(Value::as_array).and_then(|m| {
-                tap::mask(&m.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect::<Vec<_>>())
+                tap::mask(
+                    &m.iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect::<Vec<_>>(),
+                )
             });
             WRITE_CHORD.store(write.unwrap_or(0), Ordering::Relaxed);
         }
         // Listen right away, hands-free (after an area snap: snap, then just talk).
         // wait: seconds the mic waits for words (auto-listen's setting, #44).
-        Some("listen") => to_voice(app, &json!({ "cmd": "listen", "wait": msg.get("wait").cloned().unwrap_or(Value::Null) })),
+        Some("listen") => to_voice(
+            app,
+            &json!({ "cmd": "listen", "wait": msg.get("wait").cloned().unwrap_or(Value::Null) }),
+        ),
         // Linux: the sidecar's screenshot and copy go through the shell (GTK, X11 and the desktop portal).
         #[cfg(target_os = "linux")]
         Some("screenshot") => {
             if let Some(file) = msg.get("file").and_then(Value::as_str) {
-                linux::screenshot(app, msg.get("id").cloned().unwrap_or(Value::Null), file.to_owned());
+                linux::screenshot(
+                    app,
+                    msg.get("id").cloned().unwrap_or(Value::Null),
+                    file.to_owned(),
+                );
             }
         }
         #[cfg(target_os = "linux")]
@@ -2100,21 +2517,36 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
             if let Some(text) = msg.get("text").and_then(Value::as_str) {
                 linux::set_clipboard(text);
             }
-            to_sidecar(app, &json!({ "type": "clipboard_done", "id": msg.get("id"), "ok": msg.get("text").is_some_and(Value::is_string) }));
+            to_sidecar(
+                app,
+                &json!({ "type": "clipboard_done", "id": msg.get("id"), "ok": msg.get("text").is_some_and(Value::is_string) }),
+            );
         }
         // `buddyos --talk` (Linux): start a take, or send the one under way.
         Some("talk_toggle") => to_voice(app, &json!({ "cmd": "toggle" })),
         // BuddyOS is answering or speaking: the wake word waits, so it can't wake itself.
-        Some("wake_hold") => to_voice(app, &json!({ "cmd": "wake_hold", "on": msg.get("on").and_then(Value::as_bool) == Some(true) })),
+        Some("wake_hold") => to_voice(
+            app,
+            &json!({ "cmd": "wake_hold", "on": msg.get("on").and_then(Value::as_bool) == Some(true) }),
+        ),
         // Esc while it's listening: drop the take.
         Some("listen_cancel") => to_voice(app, &json!({ "cmd": "cancel" })),
         // Notch mode: the capsule at the notch shows the listening, so the pill by the cursor stays off.
-        Some("pill") => to_voice(app, &json!({ "cmd": "pill", "on": msg.get("on").and_then(Value::as_bool) != Some(false) })),
+        Some("pill") => to_voice(
+            app,
+            &json!({ "cmd": "pill", "on": msg.get("on").and_then(Value::as_bool) != Some(false) }),
+        ),
         // Whether any screen has a camera notch: the notch capsule is only offered then.
-        Some("notch_screen") => to_sidecar(app, &json!({ "type": "notch_screen", "on": HAS_NOTCH.load(Ordering::SeqCst) })),
+        Some("notch_screen") => to_sidecar(
+            app,
+            &json!({ "type": "notch_screen", "on": HAS_NOTCH.load(Ordering::SeqCst) }),
+        ),
         // The panel's mic picker: ask for the list, and pass on the pick (an id from it, or "" for automatic).
         Some("voice_mics") => to_voice(app, &json!({ "cmd": "mics" })),
-        Some("voice_mic") => to_voice(app, &json!({ "cmd": "mic", "id": msg.get("id").and_then(Value::as_str).unwrap_or("") })),
+        Some("voice_mic") => to_voice(
+            app,
+            &json!({ "cmd": "mic", "id": msg.get("id").and_then(Value::as_str).unwrap_or("") }),
+        ),
         Some("voice_config") => {
             if let Some(dir) = msg.get("model").and_then(Value::as_str) {
                 *app.state::<VoiceModel>().0.lock().unwrap() = Some(dir.to_owned());
@@ -2128,13 +2560,22 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
                 to_voice(app, &json!({ "cmd": "sound", "on": sound }));
                 let wake = msg.get("wake").and_then(Value::as_bool).unwrap_or(false);
                 to_voice(app, &json!({ "cmd": "wake", "on": wake }));
-                let name = msg.get("wakeName").and_then(Value::as_str).unwrap_or("Jarvis");
+                let name = msg
+                    .get("wakeName")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Jarvis");
                 to_voice(app, &json!({ "cmd": "wake_name", "word": name }));
                 let clap = msg.get("clap").and_then(Value::as_bool).unwrap_or(false);
-                let clap_sens = msg.get("clapSensitivity").and_then(Value::as_f64).unwrap_or(0.5);
+                let clap_sens = msg
+                    .get("clapSensitivity")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.5);
                 let clap_min = msg.get("clapMinMs").and_then(Value::as_u64).unwrap_or(150);
                 let clap_max = msg.get("clapMaxMs").and_then(Value::as_u64).unwrap_or(700);
-                to_voice(app, &json!({ "cmd": "clap", "on": clap, "sensitivity": clap_sens, "min_ms": clap_min, "max_ms": clap_max }));
+                to_voice(
+                    app,
+                    &json!({ "cmd": "clap", "on": clap, "sensitivity": clap_sens, "min_ms": clap_min, "max_ms": clap_max }),
+                );
                 // The language takes are recognised in ("auto": the Mac's own language list). macOS helper only.
                 let lang = msg.get("lang").and_then(Value::as_str).unwrap_or("auto");
                 to_voice(app, &json!({ "cmd": "lang", "id": lang }));
@@ -2143,7 +2584,15 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
             }
         }
         Some("overlays") => {
-            let ids: Vec<String> = msg.get("ids").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+            let ids: Vec<String> = msg
+                .get("ids")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
             let state = app.state::<Roster>();
             let changed = {
                 let mut roster = state.0.lock().unwrap();
@@ -2164,7 +2613,11 @@ fn handle_sidecar(app: &AppHandle, msg: Value) {
 /// have. None: a plain launch.
 fn cli_action(args: &[String]) -> Option<&'static str> {
     const ACTIONS: [&str; 5] = ["summon", "list", "talk", "ask", "panel"];
-    args.iter().skip(1).find_map(|a| ACTIONS.into_iter().find(|f| a.strip_prefix("--") == Some(*f)))
+    args.iter().skip(1).find_map(|a| {
+        ACTIONS
+            .into_iter()
+            .find(|f| a.strip_prefix("--") == Some(*f))
+    })
 }
 
 /// A second launch quit and handed its arguments over (the single-instance plugin). A plain one summons the
@@ -2198,10 +2651,33 @@ fn main() {
         .manage(Sidecar(Mutex::new(None)))
         .manage(Roster(Mutex::new(vec!["sidekick".into()])))
         .manage(Voice(Mutex::new(None), AtomicUsize::new(0)))
-        .manage(TalkChord(Mutex::new(vec!["control".into(), "option".into()])))
+        .manage(TalkChord(Mutex::new(vec![
+            "control".into(),
+            "option".into(),
+        ])))
         .manage(VoiceModel(Mutex::new(None)))
         .manage(PermGuide(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![buddy, ink_wait, set_hot, set_hit_rects, sidecar_send, set_typing, perm_status, perm_request, perm_guide, screen_check, open_settings, onboarding_finish, guide_close, panel_hide, esc_watch, relaunch, focus_guide, guide_aside, drag_window])
+        .invoke_handler(tauri::generate_handler![
+            buddy,
+            ink_wait,
+            set_hot,
+            set_hit_rects,
+            sidecar_send,
+            set_typing,
+            perm_status,
+            perm_request,
+            perm_guide,
+            screen_check,
+            open_settings,
+            onboarding_finish,
+            guide_close,
+            panel_hide,
+            esc_watch,
+            relaunch,
+            focus_guide,
+            guide_aside,
+            drag_window
+        ])
         .on_menu_event(|app, e| match e.id.as_ref() {
             "quit" => app.exit(0),
             "restart" => spawn_sidecar(app),
@@ -2215,7 +2691,8 @@ fn main() {
                 app.set_menu(Menu::default(app.handle())?)?;
             }
 
-            let starting = MenuItem::with_id(app, "status", "Starting BuddyOS…", false, None::<&str>)?;
+            let starting =
+                MenuItem::with_id(app, "status", "Starting BuddyOS…", false, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit BuddyOS", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&starting, &quit])?;
             // Left click opens the panel; right click shows the short menu.
@@ -2223,14 +2700,21 @@ fn main() {
                 .tooltip("BuddyOS")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
-                .on_tray_icon_event(|tray, e| {
-                    match e {
-                        TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. }
-                        | TrayIconEvent::DoubleClick { button: MouseButton::Left, rect, .. } => {
-                            show_panel(tray.app_handle(), Some(rect), false);
-                        }
-                        _ => {}
+                .on_tray_icon_event(|tray, e| match e {
+                    TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        rect,
+                        ..
                     }
+                    | TrayIconEvent::DoubleClick {
+                        button: MouseButton::Left,
+                        rect,
+                        ..
+                    } => {
+                        show_panel(tray.app_handle(), Some(rect), false);
+                    }
+                    _ => {}
                 });
             #[cfg(target_os = "macos")]
             {
@@ -2264,7 +2748,10 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("failed to run BuddyOS")
         .run(|_, e| {
-            if matches!(e, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
+            if matches!(
+                e,
+                tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+            ) {
                 sidecar::QUITTING.store(true, Ordering::SeqCst);
                 #[cfg(target_os = "linux")]
                 stop_overlay_host();
@@ -2281,38 +2768,121 @@ mod tests {
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(cli_action(&args(&["buddyos"])), None, "a plain launch");
         for f in ["summon", "list", "talk", "ask", "panel"] {
-            assert_eq!(cli_action(&args(&["/usr/bin/buddyos", &format!("--{f}")])), Some(f));
+            assert_eq!(
+                cli_action(&args(&["/usr/bin/buddyos", &format!("--{f}")])),
+                Some(f)
+            );
         }
-        assert_eq!(cli_action(&args(&["buddyos", "--verbose", "--talk"])), Some("talk"), "other arguments are skipped");
-        assert_eq!(cli_action(&args(&["buddyos", "talk"])), None, "only as a flag");
+        assert_eq!(
+            cli_action(&args(&["buddyos", "--verbose", "--talk"])),
+            Some("talk"),
+            "other arguments are skipped"
+        );
+        assert_eq!(
+            cli_action(&args(&["buddyos", "talk"])),
+            None,
+            "only as a flag"
+        );
         assert_eq!(cli_action(&args(&["buddyos", "--talks"])), None);
-        assert_eq!(cli_action(&args(&["--talk"])), None, "the first argument is the program");
+        assert_eq!(
+            cli_action(&args(&["--talk"])),
+            None,
+            "the first argument is the program"
+        );
         assert_eq!(cli_action(&args(&[])), None);
     }
 
     #[test]
     fn the_overlays_are_built_again_when_a_screen_comes_back_or_the_screens_change() {
-        let s = |x: i32, w: u32| Screen { pos: (x, 0), size: (w, 1080), scale: 2.0 };
+        let s = |x: i32, w: u32| Screen {
+            pos: (x, 0),
+            size: (w, 1080),
+            scale: 2.0,
+        };
         let (one, two) = (vec![s(0, 1920)], vec![s(0, 1920), s(1920, 1920)]);
         // Regression: started while the only display slept, no screens were listed and no overlay was ever made.
-        assert_eq!(overlays_stale(&[], &[], 0, 1), None, "no screens yet: nothing to build on");
-        assert!(overlays_stale(&[], &one, 0, 1).is_some(), "the display woke: build");
-        assert_eq!(overlays_stale(&one, &one, 1, 1), None, "the same screen, its overlay open: nothing to do");
-        assert_eq!(overlays_stale(&one, &[], 1, 1), None, "the display went to sleep: the overlay is kept");
-        assert_eq!(overlays_stale(&one, &one, 1, 1), None, "and it woke the same: nothing to do");
-        assert!(overlays_stale(&one, &one, 0, 1).is_some(), "the same screen but no overlay: build");
-        assert!(overlays_stale(&one, &two, 1, 1).is_some(), "a screen plugged in");
-        assert!(overlays_stale(&two, &one, 1, 1).is_some(), "a screen taken away");
-        assert!(overlays_stale(&one, &[s(0, 2560)], 1, 1).is_some(), "resolution changed");
-        assert!(overlays_stale(&one, &[s(100, 1920)], 1, 1).is_some(), "moved in the arrangement");
-        assert!(overlays_stale(&one, &[Screen { scale: 1.0, ..s(0, 1920) }], 1, 1).is_some(), "scale changed");
-        assert_eq!(overlays_stale(&two, &two, 1, 1), None, "two screens and one character: one overlay is all there is");
-        assert!(overlays_stale(&two, &two, 1, 2).is_some(), "two characters on two screens and one overlay: build");
+        assert_eq!(
+            overlays_stale(&[], &[], 0, 1),
+            None,
+            "no screens yet: nothing to build on"
+        );
+        assert!(
+            overlays_stale(&[], &one, 0, 1).is_some(),
+            "the display woke: build"
+        );
+        assert_eq!(
+            overlays_stale(&one, &one, 1, 1),
+            None,
+            "the same screen, its overlay open: nothing to do"
+        );
+        assert_eq!(
+            overlays_stale(&one, &[], 1, 1),
+            None,
+            "the display went to sleep: the overlay is kept"
+        );
+        assert_eq!(
+            overlays_stale(&one, &one, 1, 1),
+            None,
+            "and it woke the same: nothing to do"
+        );
+        assert!(
+            overlays_stale(&one, &one, 0, 1).is_some(),
+            "the same screen but no overlay: build"
+        );
+        assert!(
+            overlays_stale(&one, &two, 1, 1).is_some(),
+            "a screen plugged in"
+        );
+        assert!(
+            overlays_stale(&two, &one, 1, 1).is_some(),
+            "a screen taken away"
+        );
+        assert!(
+            overlays_stale(&one, &[s(0, 2560)], 1, 1).is_some(),
+            "resolution changed"
+        );
+        assert!(
+            overlays_stale(&one, &[s(100, 1920)], 1, 1).is_some(),
+            "moved in the arrangement"
+        );
+        assert!(
+            overlays_stale(
+                &one,
+                &[Screen {
+                    scale: 1.0,
+                    ..s(0, 1920)
+                }],
+                1,
+                1
+            )
+            .is_some(),
+            "scale changed"
+        );
+        assert_eq!(
+            overlays_stale(&two, &two, 1, 1),
+            None,
+            "two screens and one character: one overlay is all there is"
+        );
+        assert!(
+            overlays_stale(&two, &two, 1, 2).is_some(),
+            "two characters on two screens and one overlay: build"
+        );
         // build_overlays puts every character on one screen's overlay when there's one screen: counting one overlay per
         // character there would rebuild every 3 s, forever.
-        assert_eq!(overlays_stale(&one, &one, 1, 2), None, "two characters on one screen: one overlay holds both");
-        assert!(overlays_stale(&one, &one, 0, 2).is_some(), "two characters on one screen and no overlay: build");
-        assert_eq!(overlays_stale(&one, &one, 0, 0), None, "no characters: no overlay is missing");
+        assert_eq!(
+            overlays_stale(&one, &one, 1, 2),
+            None,
+            "two characters on one screen: one overlay holds both"
+        );
+        assert!(
+            overlays_stale(&one, &one, 0, 2).is_some(),
+            "two characters on one screen and no overlay: build"
+        );
+        assert_eq!(
+            overlays_stale(&one, &one, 0, 0),
+            None,
+            "no characters: no overlay is missing"
+        );
     }
 
     #[test]
@@ -2325,10 +2895,17 @@ mod tests {
         assert!(log.exists() && !old.exists(), "a small log is left alone");
         std::fs::write(&log, vec![b'x'; LOG_MAX as usize + 1]).unwrap();
         rotate_log(&log);
-        assert!(!log.exists() && std::fs::metadata(&old).unwrap().len() == LOG_MAX + 1, "a big one moves to .old");
+        assert!(
+            !log.exists() && std::fs::metadata(&old).unwrap().len() == LOG_MAX + 1,
+            "a big one moves to .old"
+        );
         std::fs::write(&log, vec![b'y'; LOG_MAX as usize + 1]).unwrap();
         rotate_log(&log);
-        assert_eq!(std::fs::read(&old).unwrap()[0], b'y', "the newer one replaces the older .old");
+        assert_eq!(
+            std::fs::read(&old).unwrap()[0],
+            b'y',
+            "the newer one replaces the older .old"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2337,15 +2914,36 @@ mod tests {
         let home = std::env::temp_dir().join(format!("buddyos-logpath-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(home.join(".gg").join("sidekick")).unwrap();
-        assert_eq!(log_path(&home, "sidekick.log"), Some(home.join(".gg").join("sidekick.log")), "old data not moved yet");
-        assert!(!home.join("BuddyOS").exists(), "and Data/ isn't created early");
+        assert_eq!(
+            log_path(&home, "sidekick.log"),
+            Some(home.join(".gg").join("sidekick.log")),
+            "old data not moved yet"
+        );
+        assert!(
+            !home.join("BuddyOS").exists(),
+            "and Data/ isn't created early"
+        );
         std::fs::create_dir_all(home.join("BuddyOS").join("Data")).unwrap();
         let logs = home.join("BuddyOS").join("Data").join("logs");
-        assert_eq!(log_path(&home, "sidekick.log"), Some(logs.join("sidekick.log")), "after the move");
+        assert_eq!(
+            log_path(&home, "sidekick.log"),
+            Some(logs.join("sidekick.log")),
+            "after the move"
+        );
         assert!(logs.is_dir(), "the logs folder is made");
         let fresh = home.join("fresh");
         std::fs::create_dir_all(&fresh).unwrap();
-        assert_eq!(log_path(&fresh, "sidekick-voice.log"), Some(fresh.join("BuddyOS").join("Data").join("logs").join("sidekick-voice.log")), "a fresh install");
+        assert_eq!(
+            log_path(&fresh, "sidekick-voice.log"),
+            Some(
+                fresh
+                    .join("BuddyOS")
+                    .join("Data")
+                    .join("logs")
+                    .join("sidekick-voice.log")
+            ),
+            "a fresh install"
+        );
         let _ = std::fs::remove_dir_all(&home);
     }
 }

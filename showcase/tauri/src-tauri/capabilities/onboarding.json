@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "onboarding",
+  "description": "Least-privilege capability manifest for the BuddyOS first-run onboarding wizard window.",
+  "windows": ["onboarding"],
+  "permissions": [
+    "core:default"
+  ]
+}

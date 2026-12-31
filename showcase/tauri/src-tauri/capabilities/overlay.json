@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "Least-privilege capability manifest for BuddyOS desktop overlay windows. External network, LLM, filesystem, and hardware calls are forbidden in the webview.",
+  "windows": ["overlay-*"],
+  "permissions": [
+    "core:default"
+  ]
+}

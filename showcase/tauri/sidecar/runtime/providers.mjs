@@ -13,6 +13,15 @@ export const DEFAULT_BASE_URLS = Object.freeze({
   anthropic: 'https://api.anthropic.com/v1',
   gemini: 'https://generativelanguage.googleapis.com/v1beta',
   google: 'https://generativelanguage.googleapis.com/v1beta',
+  xai: 'https://api.x.ai/v1',
+  deepseek: 'https://api.deepseek.com/v1',
+  minimax: 'https://api.minimax.io/v1',
+  moonshot: 'https://api.moonshot.ai/v1',
+  glm: 'https://api.z.ai/api/paas/v4',
+  huggingface: 'https://router.huggingface.co/v1',
+  sakana: 'https://api.sakana.ai/v1',
+  opencode: 'https://opencode.ai/inference/v1',
+  'opencode-go': 'https://opencode.ai/inference/go/v1',
 });
 
 export const DEFAULT_ANTHROPIC_VERSION = '2023-06-01';

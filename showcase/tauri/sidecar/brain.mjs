@@ -1,10 +1,9 @@
 // Side calls next to the conversation: folding old turns into a summary, the memory pass that learns
 // lasting facts about the user, and the skill pass that keeps a how-to from a request that took many steps. One tool-less turn each, on the cheaper summary model, on this computer's
 // own sign-in. What comes back is redacted and checked before anything is stored.
-import { Agent } from '@kenkaiiii/gg-agent';
-import { REDACTION_MARKER, environmentSecrets, redactText } from '@kenkaiiii/gg-ai';
-import { getLowestThinkingLevel, getModel, getSummaryModel } from '@kenkaiiii/gg-core';
-import { agentEvents } from './agentstream.mjs';
+import { invokeProvider } from './runtime/providers.mjs';
+import { REDACTION_MARKER, environmentSecrets, redactText } from './runtime/redact.mjs';
+import { getLowestThinkingLevel, getModel, getSummaryModel } from './runtime/core-compat.mjs';
 
 const TIMEOUT_MS = 120_000;
 const TIER = { low: 0, medium: 1, high: 2 };
@@ -26,19 +25,33 @@ export function sideThinking(provider, model, cap) {
   return LEVELS.indexOf(cap) < LEVELS.indexOf(lowest) ? cap : lowest;
 }
 
-async function once({ system, text, provider, model, credsFor, signal, chatThinking }) {
+async function once({ system, text, provider, model, credsFor, signal, chatThinking, localOnly = false }) {
   const thinking = sideThinking(provider, model, chatThinking);
-  const common = { model, system, tools: [], maxTurns: 1, thinking, signal };
-  const agent = new Agent({
-    ...common, provider,
-    resolveCredentials: async () => { const c = await credsFor(model); return { apiKey: c.accessToken, ...(c.accountId !== undefined ? { accountId: c.accountId } : {}) }; },
-    baseUrl: (await credsFor(model).catch(() => null))?.baseUrl,
-  });
-  let out = '';
-  for await (const e of agentEvents(agent.prompt(text))) {
-    if (e.type === 'text_delta') out += e.text;
-    else if (e.type === 'error') throw e.error;
+  const c = await credsFor(model);
+  const knownOpenAi = provider === 'openai' || provider === 'local' || provider === 'ollama' || provider === 'lmstudio';
+  if (!knownOpenAi && !c?.baseUrl && !['anthropic', 'gemini', 'google', 'openrouter', 'xai', 'deepseek', 'minimax', 'moonshot', 'glm', 'huggingface', 'sakana', 'opencode', 'opencode-go'].includes(String(provider || '').toLowerCase())) {
+    throw new Error(`Refusing to route provider '${provider}' without an explicit baseUrl.`);
   }
+  const res = await invokeProvider(
+    {
+      provider,
+      model,
+      apiKey: c?.accessToken,
+      baseUrl: c?.baseUrl,
+      ...(c?.accountId !== undefined ? { accountId: c.accountId } : {}),
+    },
+    {
+      system,
+      messages: [{ role: 'user', content: text }],
+      ...(thinking ? { thinking } : {}),
+    },
+    { signal, stream: false, localOnly },
+  );
+  const out = typeof res?.text === 'string'
+    ? res.text
+    : Array.isArray(res?.content)
+      ? res.content.filter((p) => p?.type === 'text').map((p) => p.text).join('')
+      : '';
   if (!out.trim()) throw new Error('empty reply');
   return out;
 }
