@@ -67,6 +67,10 @@ export function helpText() {
     '  launch                          Launch BuddyOS desktop app',
     '  update [--check|--install]      Check or install updates (running instance)',
     '  uninstall [--keep-data|--purge-data] [--yes]  Show/execute safe uninstall plan',
+    '  power                           Inspect Windows sleep/hibernate/wake capabilities',
+    '  wake parse "<text>"             Parse a natural-language alarm command',
+    '  agents                          Discover installed coding agents and capabilities',
+    '  models                          Discover configured/local AI models safely',
     '  help                            Show this help message',
     '',
     'Options: --json (machine-readable output), --help',
@@ -268,6 +272,35 @@ async function runHeadless(cmd, sub, rest, flags, ctx) {
     });
     if (plan.blocked) return { code: EXIT.BLOCKED, error: plan.reason, data: plan };
     return { code: EXIT.OK, data: { ...plan, dryRun: true, note: 'Uninstall plan verified; execute via Windows Apps & Features or confirmed uninstaller.' } };
+  }
+
+  if (cmd === 'power') {
+    const { probeWindowsPowerCapabilities } = await import('./awakening/windows-power.mjs');
+    const report = probeWindowsPowerCapabilities();
+    return { code: EXIT.OK, data: report };
+  }
+
+  if (cmd === 'wake') {
+    const { AwakeningService, parseAlarmCommand } = await import('./awakening/index.mjs');
+    if (sub === 'parse') {
+      const phrase = rest.join(' ').trim();
+      if (!phrase) return { code: EXIT.USAGE, error: 'Usage: buddyos wake parse "<natural language command>"' };
+      return { code: EXIT.OK, data: parseAlarmCommand(phrase) };
+    }
+    const svc = new AwakeningService();
+    return { code: EXIT.OK, data: svc.getStatus() };
+  }
+
+  if (cmd === 'agents') {
+    const { discoverAgents } = await import('./skills-builtin/agent-orchestrator.mjs');
+    const agents = await discoverAgents();
+    return { code: EXIT.OK, data: { agents } };
+  }
+
+  if (cmd === 'models') {
+    const { discoverModels } = await import('./model-discovery.mjs');
+    const snapshot = await discoverModels({ probeLocal: true });
+    return { code: EXIT.OK, data: snapshot };
   }
 
   if (cmd === 'update') {

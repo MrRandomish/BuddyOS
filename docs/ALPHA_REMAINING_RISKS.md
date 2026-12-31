@@ -1,0 +1,10 @@
+# BuddyOS Alpha — Remaining Risks
+
+1. **`@kenkaiiii/gg-*` runtime dependencies still present (P0 for full independence):** `showcase/tauri/sidecar/package.json` still declares `@kenkaiiii/gg-agent`, `@kenkaiiii/gg-ai`, and `@kenkaiiii/gg-core` because `sidekick.mjs`, `brain.mjs`, `agentrun.mjs`, `catalogs.mjs`, `local.mjs`, and `providers.mjs` still import them for stateful `AuthStorage`, OAuth, and `probeEndpoint` flows. No new Alpha modules depend on them.
+2. **Tauri updater & CSP configuration (P0 for public binary distribution):** `showcase/tauri/src-tauri/tauri.conf.json` has `"csp": null` and empty updater `pubkey`/`endpoints` pending release signing secrets.
+3. **Hardware backend adapters for Awakening (P1):** `AwakeningAudioEngine` uses simulated playback unless a host `playFn` is injected; `LocalCameraVerifier` has no OS webcam capture driver yet; `buildScheduledTaskPlan` is strictly dry-run until explicit user confirmation wires `schtasks /Create`.
+4. **Live desktop panel wiring & visual polish (P1):** `#privacy-data` in `showcase/panel/index.html` remains positioned outside `.split`; the panel CSS retains legacy cyan/teal accents on the default `jarvis` theme; `onboarding.js` `ALL` array omits `'privacy'` wizard step; `sidekick.mjs` does not yet expose full interactive Awakening/Orchestrator panel tabs.
+5. **Windows Sleep Wake on Battery (Environmental):** Real host probe confirmed `wakeTimersAllowed.dc = "disabled"`. Laptop must be plugged in for reliable S0 Modern Standby wake.
+6. **Complete Shutdown Wake (Hardware/OS Limit):** Windows software cannot wake a completely shut-down PC; requires BIOS/UEFI RTC alarm or Wake-on-LAN.
+7. **Challenge answer storage (P2):** Active `currentChallenge.expected` is stored in plaintext inside `BuddyOS/Data/awakening.json`; future hardening should store a salted SHA-256 hash.
+8. **Localized `powercfg /a` parsing (P2):** Splits on English `"not available on this system"`; non-English Windows locales may need localized parsing.

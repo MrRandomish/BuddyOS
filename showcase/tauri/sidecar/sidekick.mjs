@@ -14,9 +14,11 @@ import { agentEvents, stallWatch } from './agentstream.mjs';
 import { CATALOG_PROVIDERS, createCatalogs } from './catalogs.mjs';
 import {
   AUTH_PROVIDERS, AuthStorage, CHATGPT_USAGE_URL, OPENAI_CHATGPT_KEY, apiKeyStorageKeys, dualAuthProvider, getAuthStorageKeys, getContextWindow, getDefaultModel, getModel,
-  getModelsForProvider, getSupportedThinkingLevels, loginChatGPT, ollamaServedContext, parseLocalModelId, pointScale, registerRuntimeModels, revokeChatGPTSignIn,
+  getModelsForProvider, getSupportedThinkingLevels, loginChatGPT, ollamaServedContext, parseLocalModelId, registerRuntimeModels, revokeChatGPTSignIn,
   storageKeyProvider,
 } from '@kenkaiiii/gg-core';
+import { pointScale } from './runtime/coords.mjs';
+import { PRIVACY_POLICY_VERSION, assertPrivacyConsent, classifyProviderLocality, computePolicyHash, getPrivacyStatus, hasValidPrivacyConsent, loadPrivacyPolicyText, recordPrivacyConsent } from './privacy.mjs';
 import { execFile, execFileSync, fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -100,7 +102,7 @@ const say = (text, mood) => (onboarding ? ob({ kind: 'say', text, mood }) : ui({
 const sayOut = say;
 
 const VERSION = process.env.BUDDYOS_VERSION || '0.1.0';
-const UPDATE_REPO = '';
+const UPDATE_REPO = 'rboost-pro/BuddyOS';
 const HOME = os.homedir();
 const workspaces = createWorkspaceManager({ dataDir: DATA_DIR, defaultWorkingDir: BUDDYOS_DIR });
 setActiveSessionsDir(workspaces.sessionsDir());
@@ -1177,6 +1179,7 @@ function maybeCompact() {
   const s = session, t0 = Date.now();
   compacting = (async () => {
     try {
+      assertPrivacyConsent(config, { route: 'background', locality: classifyProviderLocality(config.provider, config.baseUrl) });
       const facts = listFacts();
       const { text, model } = await oneShot({ ...(await sideRoute()), system: foldPrompt(userName), text: foldInput({ facts, summary: plan.summary, turns: transcript(plan.folded, userName, stripNote), name: userName }) });
       const out = parseBrain(text, { knownIds: facts.map((f) => f.id), wantSummary: true });
@@ -1220,6 +1223,7 @@ async function memoryPass(s, why) {
   if (!turns.trim() || !config.model) return [];
   const t0 = Date.now();
   try {
+    assertPrivacyConsent(config, { route: 'background', locality: classifyProviderLocality(config.provider, config.baseUrl) });
     const facts = listFacts();
     const { text, model } = await oneShot({ ...(await sideRoute()), system: memoryPrompt(userName), text: memoryInput({ facts, turns }) });
     const out = parseBrain(text, { knownIds: facts.map((f) => f.id) });
@@ -1259,6 +1263,7 @@ async function skillPass(p, why) {
   if (!config.model || config.learnSkills === false) return;
   const t0 = Date.now();
   try {
+    assertPrivacyConsent(config, { route: 'background', locality: classifyProviderLocality(config.provider, config.baseUrl) });
     const used = p.used.map((n) => readSkill(n)).filter(Boolean);
     const { text, model } = await oneShot({ ...(await sideRoute()), system: skillPrompt(userName), text: skillInput({ index: skillIndex(), used, turns: transcript(p.messages, userName, stripNote).slice(-12_000) }) });
     const k = parseSkill(text);
@@ -1307,6 +1312,7 @@ async function wrongButton() {
 async function lessonPass(r, correction) {
   const t0 = Date.now();
   try {
+    assertPrivacyConsent(config, { route: 'background', locality: classifyProviderLocality(config.provider, config.baseUrl) });
     const facts = listFacts();
     const used = r.used.map((n) => readSkill(n)).filter(Boolean);
     const { text, model } = await oneShot({ ...(await sideRoute()), system: lessonPrompt(userName), text: lessonInput({ facts, index: skillIndex(), used, turns: transcript(r.messages, userName, stripNote).slice(-12_000), correction }) });
@@ -1599,6 +1605,7 @@ async function prompt(text, image = null, note = '', byVoice = false, news = nul
       const h = hold; hold = null; hatchOff();
       if (h) { reply.push(h); lastReply = h; fresh = false; }
     };
+    assertPrivacyConsent(config, { route: 'chat', locality: classifyProviderLocality(config.provider, config.baseUrl) });
     const ctl = controller;
     watch = stallWatch(STALL_MS, () => { stalled = true; logLine('stalled', { turn, ms: Date.now() - use.t }); ctl.abort(); });
     for await (const e of agentEvents(agent.prompt(content))) {
@@ -2992,6 +2999,16 @@ async function filesStatus(request) {
 let keysBefore = null;
 async function onGuide(m) {
   if (m.type === 'ob_hello') { onboarding = true; await refreshAuth(); await voiceKeysLoaded; obState(); }
+  else if (m.type === 'privacy_consent') {
+    const policyHash = computePolicyHash(loadPrivacyPolicyText());
+    config = recordPrivacyConsent(config, { version: typeof m.version === 'string' ? m.version : PRIVACY_POLICY_VERSION, policyHash, telemetry: m.telemetry === true, acceptedAt: new Date().toISOString() });
+    saveConfig();
+    obState();
+  }
+  else if (m.type === 'privacy_status') {
+    const hasCredential = config.provider ? (signedIn.get(config.provider) ?? await auth.hasProviderAuth(config.provider).catch(() => false)) === true : false;
+    ui({ kind: 'privacy_status', status: getPrivacyStatus(config, { providers: config.provider ? [{ id: config.provider, name: config.provider, model: config.model || null, baseUrl: config.baseUrl || null, hasCredential }] : [], mcpServers: mcp.status() }) });
+  }
   else if (m.type === 'ob_closed') { onboarding = false; endIntro(); stopShowcase(); if (tourPending) setTimeout(playTour, 800); }
   else if (m.type === 'ob_showcase') playShowcase();
   else if (m.type === 'ob_showcase_warm') warmShowcase();
@@ -3071,7 +3088,12 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     if (config.avatarPin) ui({ kind: 'avatar_pin', ...config.avatarPin }); // pinned before a restart: back where they left it
     if (config.onboarded) ui({ kind: 'greet' });
     agents.sync();
-  } else if (m.type?.startsWith('ob_') || m.type?.startsWith('chat_') || m.type === 'set_keys' || m.type === 'set_actions' || m.type === 'set_login' || m.type === 'keybind_error') onGuide(m).catch((e) => console.error('guide', e));
+  } else if (m.type?.startsWith('ob_') || m.type?.startsWith('chat_') || m.type === 'set_keys' || m.type === 'set_actions' || m.type === 'set_login' || m.type === 'keybind_error' || m.type === 'privacy_consent' || m.type === 'privacy_status') onGuide(m).catch((e) => console.error('guide', e));
+  else if (m.type === 'analyze_models') {
+    import('./model-discovery.mjs').then(({ discoverModels }) => discoverModels({ probeLocal: true })).then((snap) => {
+      ob({ kind: 'model_analysis', ...snap });
+    }).catch((e) => console.error('analyze_models', e));
+  }
   else if (m.type?.startsWith('voice')) onVoice(m);
   else if (m.type === 'snap') areaSnap();
   else if (m.type === 'write_tap') onWriteTap();
@@ -3193,6 +3215,7 @@ async function runJob(j, { now = false } = {}) {
     panel(); return null;
   }
   try {
+    assertPrivacyConsent(config, { route: 'background', locality: classifyProviderLocality(config.provider, config.baseUrl) });
     const a = await agents.start({ type: j.type, title: j.title, brief: jobBrief(j, userName), returns: j.returns ?? undefined, subagent: j.subagent ?? undefined, continue: prev?.id, scheduled: true });
     await markRun(j.id, { agentId: a.id });
     logLine('job_run', { id: j.id, agent: a.id, now });
@@ -3228,7 +3251,7 @@ function scheduleJobs() {
 }
 scheduleJobs();
 // Saved connections come up a moment after launch, so their tools are ready when first asked for.
-if (mcp.status().some((s) => s.enabled)) setTimeout(() => mcp.ready().then(() => panel(), (e) => console.error('mcp', e)), 5000).unref?.();
+if (hasValidPrivacyConsent(config) && mcp.status().some((s) => s.enabled)) setTimeout(() => mcp.ready().then(() => panel(), (e) => console.error('mcp', e)), 5000).unref?.();
 
 // News from background agents (done, couldn't finish, waiting for a yes): one system turn for all of it, only when
 // the chat is free and it has been quiet a moment. Ended before this launch: kept for their next message instead.
@@ -3329,8 +3352,17 @@ startIpcServer(async (cmd, args = {}) => {
     throw new Error(`Unknown workspace subcommand: ${sub}`);
   }
   if (cmd === 'update') {
-    checkUpdates(!!args?.flags?.install);
-    return { triggered: true, install: !!args?.flags?.install };
+    if (args?.flags?.install) {
+      if (update.installing) return { triggered: false, install: true, reason: 'already_installing' };
+      if (!update.available) {
+        checkUpdates(true);
+        return { triggered: true, install: false, reason: 'checking_first' };
+      }
+      installUpdate();
+      return { triggered: true, install: true };
+    }
+    checkUpdates(true);
+    return { triggered: true, install: false };
   }
   throw new Error(`Unsupported live IPC command: ${cmd}`);
 }).catch((e) => console.error('[ipc] failed to start control pipe:', e.message));
