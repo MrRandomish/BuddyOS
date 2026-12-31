@@ -2,7 +2,8 @@
 // A provider that takes a plan key and a pay-per-token key (Kimi, Xiaomi) gets a card for each: they're
 // stored apart, and each works only on its own endpoint.
 
-import { AuthStorage, apiKeyStorageKeys, getModelsForProvider, providerStorageKeys } from '@kenkaiiii/gg-core';
+import { NativeAuthStorage as AuthStorage } from './runtime/auth-storage.mjs';
+import { apiKeyStorageKeys, getModelsForProvider, providerStorageKeys } from './runtime/core-compat.mjs';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
@@ -10,7 +11,7 @@ import path from 'node:path';
 // install failed on the lock file beside auth.json (E30, #121, #123).
 export function openAuth(file) {
   const auth = new AuthStorage(file);
-  mkdirSync(path.dirname(auth.path), { recursive: true });
+  mkdirSync(path.dirname(auth.path), { recursive: true, mode: 0o700 });
   return auth;
 }
 

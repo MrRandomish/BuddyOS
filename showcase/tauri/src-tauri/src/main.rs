@@ -157,13 +157,19 @@ fn to_onboarding(app: &AppHandle, msg: &Value) {
 #[tauri::command]
 fn esc_watch(app: AppHandle, window: WebviewWindow, on: bool) {
     let label = window.label().to_owned();
+    if !is_overlay(&label) {
+        return;
+    }
     let app2 = app.clone();
     let _ = app.run_on_main_thread(move || set_esc(&app2, &label, on));
 }
 
 /// A drawing's step waits for a click (on), or stopped waiting: the cursor loop reports left-button presses meanwhile.
 #[tauri::command]
-fn ink_wait(on: bool) {
+fn ink_wait(window: WebviewWindow, on: bool) {
+    if !is_overlay(window.label()) {
+        return;
+    }
     INK_WAIT.store(on, Ordering::Relaxed);
 }
 
@@ -299,6 +305,9 @@ fn exclude_from_capture(w: &WebviewWindow) {
 /// Cursor entered or left something clickable: flip click-through.
 #[tauri::command]
 fn set_hot(window: WebviewWindow, hot: bool) {
+    if !is_overlay(window.label()) {
+        return;
+    }
     // Linux lets clicks through by region (set_hit_rects); switching the whole window would undo its shape.
     if cfg!(target_os = "linux") {
         return;
@@ -314,6 +323,9 @@ fn set_hot(window: WebviewWindow, hot: bool) {
 /// passes through to whatever is below.
 #[tauri::command]
 fn set_hit_rects(window: WebviewWindow, rects: Vec<f64>) {
+    if !is_overlay(window.label()) {
+        return;
+    }
     #[cfg(target_os = "linux")]
     linux::set_hit_rects(&window, &rects);
     #[cfg(not(target_os = "linux"))]
@@ -325,6 +337,9 @@ fn set_hit_rects(window: WebviewWindow, rects: Vec<f64>) {
 /// helper to draw it, so the page keeps drawing it itself.
 #[tauri::command]
 fn buddy(app: AppHandle, window: WebviewWindow, msg: Value) -> bool {
+    if !is_overlay(window.label()) {
+        return false;
+    }
     #[cfg(target_os = "macos")]
     {
         let mut msg = msg;
@@ -429,6 +444,9 @@ fn sidecar_send(app: AppHandle, window: WebviewWindow, msg: Value) {
 /// The input bubble needs keystrokes: make the overlay key while typing, then hand focus back.
 #[tauri::command]
 fn set_typing(app: AppHandle, window: WebviewWindow, on: bool) {
+    if !is_overlay(window.label()) {
+        return;
+    }
     let was = TYPING.swap(on, Ordering::Relaxed);
     let _ = window.set_focusable(on);
     // COSMIC: the unmanaged overlay can't get the keyboard, so it's an ordinary window while typing (linux.rs).
@@ -675,8 +693,15 @@ fn accessibility(prompt: bool) -> &'static str {
     }
 }
 
+fn is_guide_or_panel(label: &str) -> bool {
+    label == ONBOARDING_LABEL || label == PANEL_LABEL
+}
+
 #[tauri::command]
-async fn perm_status() -> Value {
+async fn perm_status(window: WebviewWindow) -> Value {
+    if !is_guide_or_panel(window.label()) {
+        return json!({ "type": "perms", "error": "unauthorized_window" });
+    }
     // Windows: only the microphone privacy switch, read by the voice helper. Linux has no switch: the helper says
     // whether there's a microphone at all.
     if cfg!(windows) || cfg!(target_os = "linux") {
@@ -698,7 +723,10 @@ async fn perm_status() -> Value {
 
 /// Shows the system prompt for one permission (mic waits for the answer), then returns the new state.
 #[tauri::command]
-async fn perm_request(kind: String) -> Value {
+async fn perm_request(window: WebviewWindow, kind: String) -> Value {
+    if !is_guide_or_panel(window.label()) {
+        return json!({ "type": "perms", "error": "unauthorized_window" });
+    }
     if !cfg!(target_os = "macos")
         || !["mic", "speech", "screen", "accessibility"].contains(&kind.as_str())
     {
@@ -722,7 +750,10 @@ async fn perm_request(kind: String) -> Value {
 
 /// Opens one Privacy & Security pane in System Settings.
 #[tauri::command]
-fn open_settings(pane: String) {
+fn open_settings(window: WebviewWindow, pane: String) {
+    if !is_guide_or_panel(window.label()) {
+        return;
+    }
     const PANES: [&str; 6] = [
         "Privacy_Microphone",
         "Privacy_SpeechRecognition",
@@ -750,7 +781,10 @@ fn open_settings(pane: String) {
 
 /// Takes one throwaway screenshot to prove Screen Recording really works, not just that it's switched on.
 #[tauri::command]
-async fn screen_check() -> Value {
+async fn screen_check(window: WebviewWindow) -> Value {
+    if !is_guide_or_panel(window.label()) {
+        return json!({ "seen": false, "error": "unauthorized_window" });
+    }
     if !cfg!(target_os = "macos") {
         return json!({ "unsupported": true });
     }
@@ -775,7 +809,10 @@ async fn screen_check() -> Value {
 /// "screen"): BuddyOS' icon to drag into the list, in case macOS left it out. Any other kind just
 /// closes it. The helper waits for Settings to open and leaves once its stdin (held here) closes.
 #[tauri::command]
-fn perm_guide(app: AppHandle, kind: Option<String>) {
+fn perm_guide(app: AppHandle, window: WebviewWindow, kind: Option<String>) {
+    if !is_guide_or_panel(window.label()) {
+        return;
+    }
     stop_perm_guide(&app);
     #[cfg(target_os = "macos")]
     {
@@ -829,13 +866,19 @@ fn stop_perm_guide(app: &AppHandle) {
 /// The guide calls this once its page has loaded: by then the window is really on screen, so
 /// putting it on top sticks (doing it at creation time loses to whatever app is frontmost).
 #[tauri::command]
-fn focus_guide(app: AppHandle) {
+fn focus_guide(app: AppHandle, window: WebviewWindow) {
+    if window.label() != ONBOARDING_LABEL {
+        return;
+    }
     activate_app(&app);
 }
 
 /// The guide steps aside while its showcase draws on the desktop (on: true), so no card lands on it, then comes back.
 #[tauri::command]
-fn guide_aside(app: AppHandle, on: bool) {
+fn guide_aside(app: AppHandle, window: WebviewWindow, on: bool) {
+    if window.label() != ONBOARDING_LABEL {
+        return;
+    }
     let Some(w) = app.get_webview_window(ONBOARDING_LABEL) else {
         return;
     };
@@ -851,24 +894,36 @@ fn guide_aside(app: AppHandle, on: bool) {
 /// The guide hides its title bar, so its top strip calls this to move the window.
 #[tauri::command]
 fn drag_window(window: WebviewWindow) {
+    if !is_guide_or_panel(window.label()) {
+        return;
+    }
     let _ = window.start_dragging();
 }
 
 /// Screen Recording only takes effect after a relaunch. The guide reopens on the same step after.
 #[tauri::command]
-fn relaunch(app: AppHandle) {
+fn relaunch(app: AppHandle, window: WebviewWindow) {
+    if !is_guide_or_panel(window.label()) {
+        return;
+    }
     app.restart();
 }
 
 /// The panel's Esc, or an action that happens somewhere else (asking, the setup guide).
 #[tauri::command]
-fn panel_hide(app: AppHandle) {
+fn panel_hide(app: AppHandle, window: WebviewWindow) {
+    if window.label() != PANEL_LABEL {
+        return;
+    }
     hide_panel(&app, "panel");
 }
 
 /// Closes the guide without the drop-in (the chat-only guide is done).
 #[tauri::command]
-fn guide_close(app: AppHandle) {
+fn guide_close(app: AppHandle, window: WebviewWindow) {
+    if window.label() != ONBOARDING_LABEL {
+        return;
+    }
     if let Some(w) = app.get_webview_window(ONBOARDING_LABEL) {
         let _ = w.close();
     }
@@ -876,7 +931,10 @@ fn guide_close(app: AppHandle) {
 
 /// Finishes the guide: closes it and has the Sidekick drop in right under the tray icon.
 #[tauri::command]
-fn onboarding_finish(app: AppHandle, text: String) {
+fn onboarding_finish(app: AppHandle, window: WebviewWindow, text: String) {
+    if window.label() != ONBOARDING_LABEL {
+        return;
+    }
     if let Some(w) = app.get_webview_window(ONBOARDING_LABEL) {
         let _ = w.close();
     }

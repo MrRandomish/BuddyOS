@@ -1,0 +1,14 @@
+{
+  "schema": "agensi-skill-manifest-draft/v1",
+  "name": "buddyos",
+  "version": "0.3.0",
+  "license": "MIT",
+  "entry": "SKILL.md",
+  "scripts": ["scripts/buddyos-skill.mjs", "scripts/agensi-adapter.mjs"],
+  "supportedPlatforms": ["claude-code", "codex-cli", "cursor", "agensi"],
+  "optionalMcpGateway": "https://mcp.agensi.io",
+  "containsBinaries": false,
+  "containsNodeModules": false,
+  "requiresDesktopForHardware": true,
+  "published": false
+}
