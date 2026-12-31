@@ -68,6 +68,9 @@ export function helpText() {
     '  update [--check|--install]      Check or install updates (running instance)',
     '  uninstall [--keep-data|--purge-data] [--yes]  Show/execute safe uninstall plan',
     '  power                           Inspect Windows sleep/hibernate/wake capabilities',
+    '  audio-devices                   Discover Windows audio output devices',
+    '  cameras                         Discover Windows camera devices & capture backend',
+    '  tasks                           List registered BuddyOS Windows scheduled tasks',
     '  wake parse "<text>"             Parse a natural-language alarm command',
     '  agents                          Discover installed coding agents and capabilities',
     '  models                          Discover configured/local AI models safely',
@@ -278,6 +281,24 @@ async function runHeadless(cmd, sub, rest, flags, ctx) {
     const { probeWindowsPowerCapabilities } = await import('./awakening/windows-power.mjs');
     const report = probeWindowsPowerCapabilities();
     return { code: EXIT.OK, data: report };
+  }
+
+  if (cmd === 'audio-devices') {
+    const { listWindowsAudioDevices } = await import('./awakening/windows-audio.mjs');
+    const devices = listWindowsAudioDevices();
+    return { code: EXIT.OK, data: { devices } };
+  }
+
+  if (cmd === 'cameras') {
+    const { listWindowsCameras, detectLocalCaptureBackend } = await import('./awakening/windows-camera.mjs');
+    const cameras = listWindowsCameras();
+    const captureBackend = detectLocalCaptureBackend();
+    return { code: EXIT.OK, data: { ...cameras, captureBackend } };
+  }
+
+  if (cmd === 'tasks') {
+    const { listBuddyOsScheduledTasks } = await import('./awakening/windows-scheduler.mjs');
+    return { code: EXIT.OK, data: listBuddyOsScheduledTasks() };
   }
 
   if (cmd === 'wake') {

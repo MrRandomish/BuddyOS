@@ -19,6 +19,23 @@ function xmlEscape(value) {
     .replaceAll("'", '&apos;');
 }
 
+function toLocalStartBoundary(rawIso) {
+  if (!rawIso) {
+    const d = new Date(Date.now() + 60_000);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+  const s = String(rawIso).trim();
+  // If explicitly UTC (ends with Z), convert to local wall-clock time for Windows Task Scheduler
+  if (/Z$/i.test(s)) {
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) {
+      const p = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+  }
+  return s.replace(/\.\d+$/, '');
+}
 function sanitizeTaskName(raw) {
   const cleaned = String(raw ?? 'BuddyOS-Awakening-Prep')
     .replace(/[^a-zA-Z0-9_-]/g, '-')
@@ -31,6 +48,13 @@ function validateExecutablePath(raw, label) {
   const s = String(raw ?? '').trim();
   if (!s || s.includes(NUL)) throw new Error(`Invalid ${label}: empty or contains NUL byte.`);
   if (/^\\\\|^\/\//.test(s)) throw new Error(`Invalid ${label}: UNC network paths are not allowed.`);
+  if (label === 'command') {
+    const base = path.win32.basename(s).toLowerCase();
+    const blocked = new Set(['cmd.exe', 'cmd', 'powershell.exe', 'powershell', 'pwsh.exe', 'pwsh', 'mshta.exe', 'wscript.exe', 'cscript.exe', 'rundll32.exe', 'regsvr32.exe', 'bash.exe', 'sh.exe']);
+    if (blocked.has(base)) {
+      throw new Error(`Invalid command: shell/interpreter '${base}' is not allowed in scheduled tasks.`);
+    }
+  }
   return s;
 }
 
@@ -179,9 +203,7 @@ export function buildTaskSchedulerXml({
   if (safeArgs.includes(NUL)) throw new Error('Invalid args: contains NUL byte.');
   const safeName = sanitizeTaskName(taskName);
 
-  const rawBoundary = startBoundaryIso
-    ? String(startBoundaryIso).replace(/\.\d+Z$/, '').replace(/Z$/, '')
-    : new Date(Date.now() + 60_000).toISOString().replace(/\.\d+Z$/, '').replace(/Z$/, '');
+  const rawBoundary = toLocalStartBoundary(startBoundaryIso);
   if (!ISO_BOUNDARY.test(rawBoundary)) {
     throw new Error('Invalid startBoundaryIso: expected YYYY-MM-DDTHH:MM:SS.');
   }

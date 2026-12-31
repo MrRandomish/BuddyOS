@@ -54,6 +54,31 @@
       </ul>
     </section>
 
+    <section class="step" id="step-privacy" data-name="Privacy" aria-labelledby="h-privacy" hidden>
+      <h1 id="h-privacy">Your data. Your AI. Your control.</h1>
+      <p class="lead">How BuddyOS handles your data before you connect an AI provider.</p>
+      <ul class="rows">
+        <li class="px row"><div><h2>Local storage</h2><p>Settings, memory, workspaces, and chat history stay on this PC under <code>%USERPROFILE%\BuddyOS\Data</code>. API keys use OS-protected storage (Windows DPAPI).</p></div></li>
+        <li class="px row"><div><h2>External AI providers</h2><p>Prompts, relevant context, and requested files are sent directly to the provider you choose. BuddyOS has no developer-operated AI relay and no built-in telemetry.</p></div></li>
+        <li class="px row"><div><h2>MCP servers &amp; updates</h2><p>Connected MCP servers receive tool arguments and requested content. Update checks contact the configured HTTPS release endpoint only when configured.</p></div></li>
+      </ul>
+      <p class="note">Example: if you ask a cloud provider to summarise a document, that document content and context are sent to that provider under its privacy terms. Local models stay on this PC only when running on a verified loopback endpoint.</p>
+      <div class="tts-row" style="margin-top:0.65rem; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+        <label style="display:flex; gap:0.5rem; align-items:center; cursor:pointer; font-size:0.86rem;">
+          <input type="checkbox" id="privacy-ack-checkbox">
+          <span>I have reviewed the BuddyOS Privacy Policy (v1.0.0)</span>
+        </label>
+        <button class="link" type="button" id="privacy-policy-toggle">Read full summary</button>
+      </div>
+      <div id="privacy-policy-details" class="note" hidden style="margin-top:0.5rem;">
+        Policy v1.0.0 (Effective 2026-12-28) — see <code>PRIVACY_POLICY.md</code> in the repository root for complete details on local storage, AI provider transmission, MCP servers, HTTPS updates, zero telemetry, and deletion controls (<code>buddyos uninstall --keep-data</code> / <code>--purge-data --yes</code>).
+      </div>
+      <div class="tts-row" style="margin-top:0.75rem; gap:0.75rem; align-items:center;">
+        <button class="px btn primary" type="button" id="privacy-accept-btn" disabled>Continue</button>
+        <span class="note" id="privacy-consent-status" role="status" style="margin:0;"></span>
+      </div>
+    </section>
+
     <section class="step" id="step-ai" data-name="Connect AI" aria-labelledby="h-2" hidden>
       <h1 id="h-2">Give me a brain</h1>
       <p class="lead" id="ai-lead">Sign in with an AI account you already have, or paste an API key.</p>
@@ -229,7 +254,7 @@
   <span class="pen-keys" id="pen-keys"></span>
 </div>
 
-<script>window.BUDDYOS_AUTOSOUND = true;</script>
+<script src="autosound.js"></script>
 <script src="../buddyos/core.js"></script>
 <script src="../buddyos/theme.js"></script>
 <script src="../buddyos/sfx.js"></script>

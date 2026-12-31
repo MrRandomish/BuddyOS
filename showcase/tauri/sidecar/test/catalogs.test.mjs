@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { getModel, getModelsForProvider, setProviderCatalog } from '@kenkaiiii/gg-core';
+import { getModel, getModelsForProvider, setProviderCatalog } from '../runtime/core-compat.mjs';
 import { CATALOG_PROVIDERS, REFRESH_MS, RETRY_MS, createCatalogs } from '../catalogs.mjs';
 import { flushWrites } from '../store.mjs';
 

@@ -1149,13 +1149,67 @@
     ];
   }
 
+  let awakeningWired = false;
+  function wireAwakeningControls() {
+    if (awakeningWired) return;
+    awakeningWired = true;
+    const schedBtn = $('wake-schedule-btn');
+    const wakeInput = $('wake-input');
+    const refreshBtn = $('wake-refresh-btn');
+    const testAudioBtn = $('wake-test-audio-btn');
+    const camPerm = $('wake-cam-perm');
+    const confirmEl = $('wake-confirm');
+    const sendCmd = (payload) => send(payload);
+    schedBtn?.addEventListener('click', () => {
+      const text = wakeInput?.value?.trim();
+      if (!text) return;
+      sendCmd({ type: 'panel_wake_schedule', text });
+      if (confirmEl) { confirmEl.textContent = 'Scheduling…'; confirmEl.hidden = false; }
+      setTimeout(() => sendCmd({ type: 'panel_wake_refresh' }), 400);
+    });
+    wakeInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') schedBtn?.click();
+    });
+    refreshBtn?.addEventListener('click', () => {
+      sendCmd({ type: 'panel_wake_refresh' });
+    });
+    testAudioBtn?.addEventListener('click', () => {
+      if (testAudioBtn.dataset.armed === '1') {
+        delete testAudioBtn.dataset.armed;
+        testAudioBtn.textContent = 'Test Audio (Confirm)';
+        sendCmd({ type: 'panel_wake_test_audio', approved: true });
+      } else {
+        testAudioBtn.dataset.armed = '1';
+        testAudioBtn.textContent = 'Click again to play tone';
+        setTimeout(() => {
+          if (testAudioBtn.dataset.armed === '1') {
+            delete testAudioBtn.dataset.armed;
+            testAudioBtn.textContent = 'Test Audio (Confirm)';
+          }
+        }, 4000);
+      }
+    });
+    camPerm?.addEventListener('change', () => {
+      sendCmd({ type: 'panel_wake_cam_perm', granted: Boolean(camPerm.checked) });
+    });
+    sendCmd({ type: 'panel_wake_refresh' });
+  }
+  function awakeningPage() { return null; }
+  function privacyPage() { return null; }
+
   // ---------------------------------------------------------------- render
-  const PANES = { home, memory, abilities: abilitiesPage, model: modelPage, appearance: appearancePage, speaking: speakingPage, listening: listeningPage, shortcuts: shortcutsPage, general: generalPage, about: aboutPage, whatsnew: whatsNewPage };
+  const PANES = { home, memory, abilities: abilitiesPage, model: modelPage, appearance: appearancePage, speaking: speakingPage, listening: listeningPage, shortcuts: shortcutsPage, general: generalPage, awakening: awakeningPage, privacy: privacyPage, about: aboutPage, whatsnew: whatsNewPage };
   // Pages by tab name, in a Map so no name can reach an object's built-in methods.
   const PAGES = new Map(Object.entries(PANES));
   // focusKey: what to focus after (a data-k, or an element id); otherwise whatever had focus keeps it.
   function render(focusKey, animate = false) {
     if (!state) return;
+    if (tab === 'awakening' || tab === 'privacy') {
+      hideTip();
+      head();
+      if (tab === 'awakening') wireAwakeningControls();
+      return;
+    }
     const active = document.activeElement;
     // Never rebuild under someone typing a key: catch up when they leave the field.
     if (!focusKey && !animate && active?.tagName === 'INPUT' && active.closest('.pane')) { deferred = true; return; }
@@ -1313,6 +1367,37 @@
       render(null, first);
       if (m.state.tab) show(m.state.tab, true); // opened for a reason (asked with nothing signed in: the Model page)
     }
+    else if (m.kind === 'alpha_diagnostics') {
+      const pEl = $('wake-power-status');
+      const hEl = $('wake-hardware-status');
+      const aEl = $('alpha-agents-list');
+      const mEl = $('alpha-models-list');
+      const wEl = $('wake-alarms-list');
+      const cEl = $('wake-cam-perm');
+      if (cEl) cEl.checked = m.cameraPermissionAllowed === true;
+      if (pEl && m.power?.states) {
+        const s = m.power.states;
+        pEl.textContent = `Awake: ${s.awake?.supported ? 'yes' : 'no'} | Locked: ${s.locked?.supported ? 'yes' : 'no'} | Sleep: ${s.sleep?.supported ? s.sleep.mode : 'no'} | Hibernate: ${s.hibernate?.supported ? 'yes' : 'no'} | Shutdown: no`;
+      }
+      if (hEl) {
+        const devs = (m.audio || []).map((d) => `${d.name} (${d.available ? 'OK' : 'off'})`).join(', ') || 'none';
+        const cams = (m.cameras?.cameras || []).map((c) => `${c.name} [${c.class}]`).join(', ') || 'none';
+        const cap = m.captureBackend?.available ? m.captureBackend.backend : 'unavailable';
+        hEl.textContent = `Audio: ${devs}\nCameras: ${cams}\nCapture backend: ${cap}`;
+      }
+      if (aEl) {
+        aEl.textContent = `Agents: ${(m.agents || []).map((a) => `${a.name} (${a.installed ? a.version || 'installed' : 'absent'})`).join(', ')}`;
+      }
+      if (mEl) {
+        const local = (m.models?.models || []).map((x) => `${x.provider}:${x.id}`).join(', ') || 'none';
+        const remote = (m.models?.configuredProviders || []).filter((p) => p.configured).map((p) => p.label).join(', ') || 'none';
+        mEl.textContent = `Configured remote: ${remote}\nLocal models: ${local}`;
+      }
+      if (wEl) {
+        const list = m.awakening?.alarms || [];
+        wEl.textContent = list.length ? list.map((x) => `• ${x.hhmm} (${x.personality}, prep ${x.prep?.hhmm})`).join('\n') : 'No active alarms scheduled.';
+      }
+    }
     else if (m.kind === 'note') note(m.text, m.bad, m.copy);
     else if (m.kind === 'copied' && m.which === 'problem') note(m.ok ? 'Copied the error details. Paste them into your report.' : "Couldn't copy the error details. Try Save diagnostics.", !m.ok);
     else if (m.kind === 'copied') {
@@ -1327,7 +1412,7 @@
 
   // ---------------------------------------------------------------- browser preview
   function preview() {
-    document.title = 'Roamies panel (preview with sample data)';
+    document.title = 'BuddyOS panel (preview with sample data)';
     const at = Date.now(), q = new URLSearchParams(location.search);
     const CLAUDE_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
     const s = {

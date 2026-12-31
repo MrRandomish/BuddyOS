@@ -398,6 +398,18 @@ html, body { height: 100%; background: transparent; }
 
 /* Connections: each one on two lines, its name and switch, then its approval choice and actions. */
 .conn { gap: 6px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+
+/* Privacy & Awakening panes: clean grid layout matching existing panel rhythm. */
+#privacy-meta { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: var(--t-small); }
+#privacy-meta dt { color: var(--ink-3); }
+#privacy-meta dd { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+#privacy-policy-viewer { margin-top: 10px; font-size: var(--t-small); color: var(--ink-2); }
+#privacy-policy-viewer summary { cursor: pointer; color: var(--ink); }
+#privacy-policy-points { margin: 8px 0 0; padding-left: 16px; display: grid; gap: 4px; }
+#pane-awakening .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#wake-input { flex: 1 1 200px; min-width: 0; padding: 6px 8px; background: var(--panel); color: var(--ink); border: 1px solid var(--line-hi); font-family: var(--mono); font-size: var(--t-small); }
+#wake-power-status, #wake-hardware-status, #alpha-agents-list, #alpha-models-list, #wake-alarms-list { font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; white-space: pre-wrap; }
+#pane-awakening h3 { margin: 10px 0 2px; font-size: var(--t-small); color: var(--ink); }
 .conn:last-child { border-bottom: 0; }
 .conn-acts { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .conn-acts .row-btns { margin-inline-start: auto; }

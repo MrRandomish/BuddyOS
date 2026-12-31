@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least-privilege capability manifest for BuddyOS desktop windows. All external network calls, LLM requests, and OS hardware operations execute in the isolated Node sidecar or validated Rust commands.",
+  "windows": ["overlay-*", "panel", "onboarding"],
+  "permissions": [
+    "core:default"
+  ]
+}

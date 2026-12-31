@@ -1300,3 +1300,152 @@ export function getSummaryModel(provider, currentModelId) {
     : undefined;
   return tagged ?? getModel(currentModelId) ?? getDefaultModel(provider);
 }
+
+// ---------------------------------------------------------------------------
+// Catalog & Local Endpoint Helpers (migrated from @kenkaiiii/gg-core)
+// ---------------------------------------------------------------------------
+
+export const OPENROUTER_DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1';
+
+export const OPENCODE_CATALOG_URLS = Object.freeze({
+  opencode: 'https://opencode.ai/inference/v1/models',
+  'opencode-go': 'https://opencode.ai/inference/go/v1/models',
+});
+
+export const CHATGPT_USAGE_URL = 'https://chatgpt.com/settings/usage';
+
+export const DEFAULT_LOCAL_ENDPOINTS = Object.freeze([
+  {
+    id: 'ollama',
+    label: 'Ollama',
+    baseUrl: 'http://127.0.0.1:11434/v1',
+    kind: 'ollama',
+  },
+]);
+
+export function localAuthStorageKey(endpointId) {
+  return `local:${String(endpointId ?? '').trim()}`;
+}
+
+export function parseOpenRouterCatalog(body) {
+  const rows = Array.isArray(body?.data) ? body.data : Array.isArray(body) ? body : [];
+  const models = [];
+  for (const row of rows) {
+    if (!row || typeof row.id !== 'string' || !row.id.trim()) continue;
+    const supported = Array.isArray(row.supported_parameters) ? row.supported_parameters : [];
+    // OpenRouter models without tool calling cannot serve as agent models
+    if (!supported.includes('tools')) continue;
+    const inputModalities = Array.isArray(row.architecture?.input_modalities) ? row.architecture.input_modalities : [];
+    const modality = String(row.architecture?.modality || '');
+    const contextWindow = Number(row.context_length) || 32_768;
+    const maxOutputTokens = Number(row.top_provider?.max_completion_tokens) || Math.min(8192, Math.max(1024, Math.floor(contextWindow / 4)));
+    models.push({
+      id: row.id.trim(),
+      name: String(row.name || row.id).trim(),
+      provider: 'openrouter',
+      contextWindow,
+      maxOutputTokens,
+      supportsTools: true,
+      supportsImages: inputModalities.includes('image') || modality.includes('image') || modality.includes('vision'),
+      supportsThinking: Boolean(row.reasoning || supported.includes('reasoning')),
+    });
+  }
+  return { models };
+}
+
+export function parseOpenCodeCatalog(provider, body) {
+  const rows = Array.isArray(body?.data) ? body.data : Array.isArray(body?.models) ? body.models : [];
+  const models = [];
+  for (const row of rows) {
+    const id = typeof row === 'string' ? row : row?.id;
+    if (!id || typeof id !== 'string') continue;
+    if (typeof row === 'object' && row?.capabilities?.tools?.supported === false) continue;
+    const contextWindow = Number(row?.context_length ?? row?.contextWindow ?? row?.limit?.context) || 64_000;
+    const rawId = id.trim();
+    const fullId = rawId.startsWith(`${provider}/`) ? rawId : `${provider}/${rawId}`;
+    models.push({
+      id: fullId,
+      name: String((typeof row === 'object' && row?.name) || rawId).trim(),
+      provider,
+      contextWindow,
+      maxOutputTokens: Math.min(8192, Math.max(1024, Math.floor(contextWindow / 4))),
+      supportsTools: row?.supports_tools !== false,
+      supportsImages: Boolean(row?.supports_images || row?.vision || row?.capabilities?.vision?.supported),
+      supportsThinking: Boolean(row?.supports_thinking || row?.reasoning || row?.capabilities?.reasoning?.supported),
+    });
+  }
+  return { models };
+}
+
+export function toModelInfo(raw, endpoint = {}) {
+  const endpointId = String(raw?.endpointId || endpoint.id || 'local');
+  const rawId = String(raw?.rawId || raw?.id || raw?.name || '').trim();
+  const id = rawId.startsWith('local/') ? rawId : `local/${endpointId}/${rawId}`;
+  const contextWindow = Number(raw?.contextWindow) > 0 ? Number(raw.contextWindow) : 4096;
+  const authKey = localAuthStorageKey(endpointId);
+  return {
+    id,
+    name: String(raw?.name || rawId || id),
+    provider: 'local',
+    authStorageKeys: [authKey],
+    contextWindow,
+    maxOutputTokens: Number(raw?.maxOutputTokens) > 0
+      ? Number(raw.maxOutputTokens)
+      : Math.max(512, Math.min(4096, Math.floor(contextWindow / 4))),
+    supportsImages: Boolean(raw?.supportsImages || endpoint.supportsImages),
+    supportsThinking: Boolean(raw?.supportsThinking),
+  };
+}
+
+export async function probeEndpoint(endpoint, { apiKey, timeoutMs = 4000, signal, fetch: doFetch = (...a) => fetch(...a) } = {}) {
+  const base = String(endpoint?.baseUrl || '').replace(/\/+$/, '');
+  if (!base) return { endpoint, reachable: false, models: [], reason: 'Missing endpoint URL' };
+  const safeTimeout = Number.isFinite(Number(timeoutMs)) ? Math.max(100, Math.min(30_000, Number(timeoutMs))) : 4000;
+  const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) return { endpoint, reachable: false, models: [], reason: 'cancelled' };
+    signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(), safeTimeout);
+  try {
+    const token = apiKey ?? endpoint?.apiKey;
+    const headers = token && token !== LOCAL_API_KEY_PLACEHOLDER ? { Authorization: `Bearer ${token}` } : {};
+    const url = `${base}/models`;
+    const res = await doFetch(url, { headers, signal: controller.signal, redirect: 'error' });
+    if (!res?.ok) {
+      const reason = (res?.status === 401 || res?.status === 403)
+        ? `rejected the API key (HTTP ${res.status})`
+        : `HTTP ${res?.status ?? 0}`;
+      return { endpoint, reachable: false, models: [], reason };
+    }
+    const body = await res.json();
+    const rows = Array.isArray(body?.data) ? body.data : Array.isArray(body?.models) ? body.models : [];
+    const nonChatRe = /\b(embed|embedding|rerank|whisper|tts|moderation)\b/i;
+    const models = rows
+      .map((r) => {
+        const id = typeof r === 'string' ? r : (r?.id || r?.name);
+        if (!id || typeof id !== 'string') return null;
+        if (nonChatRe.test(id)) return null;
+        const ctx = Number(r?.context_length ?? r?.contextWindow ?? r?.max_context_length ?? 0);
+        return {
+          rawId: id.trim(),
+          id: id.trim(),
+          endpointId: String(endpoint.id || 'local'),
+          name: String((typeof r === 'object' && r?.name) || id).trim(),
+          contextWindow: ctx > 0 ? ctx : undefined,
+          contextWindowKnown: ctx > 0,
+          supportsImages: typeof r?.supportsImages === 'boolean' ? r.supportsImages : endpoint.supportsImages === true,
+          supportsTools: typeof r?.supportsTools === 'boolean' ? r.supportsTools : undefined,
+          supportsThinking: typeof r?.supportsThinking === 'boolean' ? r.supportsThinking : undefined,
+        };
+      })
+      .filter(Boolean);
+    return { endpoint, reachable: true, models };
+  } catch (err) {
+    return { endpoint, reachable: false, models: [], reason: err?.name === 'AbortError' ? 'timeout' : String(err?.message || err) };
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', onExternalAbort);
+  }
+}

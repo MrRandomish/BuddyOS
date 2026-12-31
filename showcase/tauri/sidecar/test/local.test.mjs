@@ -1,6 +1,6 @@
 // Models served by Ollama, LM Studio and the user's own servers. Run: npm test
 import assert from 'node:assert/strict';
-import { LOCAL_API_KEY_PLACEHOLDER, getAuthStorageKeys, getModel, getModelsForProvider } from '@kenkaiiii/gg-core';
+import { LOCAL_API_KEY_PLACEHOLDER, getAuthStorageKeys, getModel, getModelsForProvider } from '../runtime/core-compat.mjs';
 import {
   LMSTUDIO, MAX_SERVERS, MIN_CONTEXT, OLLAMA, OLLAMA_KEY, chatModels, connectLocal, contextNote, downNote, forgetLocal, localModels, newServer, noModelsNote, noVisionNote,
   serverFor, serverList, serverUrl, syncLocal, toolModels, visionModels, visionToolModels,

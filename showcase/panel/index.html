@@ -43,6 +43,8 @@
       <li><button class="px navi" type="button" id="nav-listening" data-page="listening" aria-controls="pane-listening">Listening<span class="dot" aria-hidden="true"></span></button></li>
       <li><button class="px navi" type="button" id="nav-shortcuts" data-page="shortcuts" aria-controls="pane-shortcuts">Shortcuts<span class="dot" aria-hidden="true"></span></button></li>
       <li><button class="px navi" type="button" id="nav-general" data-page="general" aria-controls="pane-general">General<span class="dot" aria-hidden="true"></span></button></li>
+      <li><button class="px navi" type="button" id="nav-awakening" data-page="awakening" aria-controls="pane-awakening">Awakening<span class="dot" aria-hidden="true"></span></button></li>
+      <li><button class="px navi" type="button" id="nav-privacy" data-page="privacy" aria-controls="pane-privacy">Privacy<span class="dot" aria-hidden="true"></span></button></li>
       <li><button class="px navi" type="button" id="nav-about" data-page="about" aria-controls="pane-about">About<span class="dot" aria-hidden="true"></span></button></li>
       <li><button class="px navi" type="button" id="nav-whatsnew" data-page="whatsnew" aria-controls="pane-whatsnew">What's new<span class="dot" aria-hidden="true"></span></button></li>
     </ul>
@@ -57,6 +59,79 @@
     <section class="pane" id="pane-listening" aria-labelledby="nav-listening" hidden></section>
     <section class="pane" id="pane-shortcuts" aria-labelledby="nav-shortcuts" hidden></section>
     <section class="pane" id="pane-general" aria-labelledby="nav-general" hidden></section>
+    <section class="pane" id="pane-awakening" aria-labelledby="nav-awakening" hidden>
+      <div class="group">
+        <div class="ghead">
+          <h2>Awakening &amp; Hardware</h2>
+          <p>Natural-language alarms, local camera verification, audio devices, and Windows wake diagnostics.</p>
+        </div>
+        <div class="row">
+          <input class="px" type="text" id="wake-input" placeholder="Wake me up at 9 AM tomorrow." aria-label="Natural language alarm">
+          <button class="px btn" type="button" id="wake-schedule-btn">Schedule</button>
+        </div>
+        <p class="note" id="wake-confirm" role="status" aria-live="polite" hidden></p>
+        <div id="wake-alarms-list"></div>
+        <div class="ghead">
+          <h3>Power &amp; Wake Capabilities</h3>
+          <p>Read-only Windows capability report. Software cannot wake a completely shut-down PC.</p>
+        </div>
+        <div id="wake-power-status">Not queried yet.</div>
+        <div class="row">
+          <button class="px btn ghost mini" type="button" id="wake-refresh-btn">Refresh Diagnostics</button>
+          <button class="px btn ghost mini" type="button" id="wake-test-audio-btn">Test Audio (Confirm)</button>
+        </div>
+        <div class="ghead">
+          <h3>Local Camera Verification</h3>
+          <p>Disabled by default. Activates only during an authorized alarm window; zero cloud uploads, zero recording.</p>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="wake-cam-perm"> Allow local camera during alarm window</label>
+        </div>
+        <div id="wake-hardware-status">Audio &amp; camera discovery pending.</div>
+      </div>
+      <div class="group">
+        <div class="ghead">
+          <h2>Agent Orchestrator &amp; Models</h2>
+          <p>Installed coding agents and discovered local/configured AI models (zero credentials exposed).</p>
+        </div>
+        <div id="alpha-agents-list">Pending discovery.</div>
+        <div id="alpha-models-list">Pending discovery.</div>
+      </div>
+    </section>
+    <section class="pane" id="pane-privacy" aria-labelledby="nav-privacy" hidden>
+      <div class="group" id="privacy-data" aria-labelledby="privacy-heading">
+        <div class="ghead">
+          <h2 id="privacy-heading">Privacy &amp; Data</h2>
+          <p>Offline summary of BuddyOS privacy defaults, consent state, and data boundaries.</p>
+        </div>
+        <dl id="privacy-meta">
+          <dt>Policy version</dt>
+          <dd id="privacy-policy-version">1.0.0</dd>
+          <dt>Accepted version</dt>
+          <dd id="privacy-accepted-version">Pending acknowledgement</dd>
+          <dt>Telemetry</dt>
+          <dd id="privacy-telemetry">Off (no built-in analytics, tracking, or automatic crash reporting)</dd>
+          <dt>Local data path</dt>
+          <dd id="privacy-data-path"><code>~/BuddyOS/Data</code> (screenshots are not written to disk)</dd>
+          <dt>Provider locality</dt>
+          <dd id="privacy-provider-locality">Prompts go directly to your configured provider. Only loopback addresses (<code>localhost</code>, <code>127.0.0.0/8</code>, <code>::1</code>) are treated as local; cloud and custom remote endpoints receive requests directly.</dd>
+          <dt>MCP boundary</dt>
+          <dd id="privacy-mcp-boundary">MCP server configs live in <code>Data/mcp.json</code>; secret environment variables and headers are stored separately in the OS secret store (DPAPI / Keychain / Secret Service keyring).</dd>
+        </dl>
+        <details id="privacy-policy-viewer">
+          <summary>View offline Privacy Policy summary</summary>
+          <ul id="privacy-policy-points">
+            <li>No developer-operated AI relay: prompts and screenshots go directly to the AI provider you configure.</li>
+            <li>No built-in analytics, tracking, or automatic crash reporting. Optional telemetry defaults to off.</li>
+            <li>Local data is stored under <code>~/BuddyOS/Data</code> (plaintext JSON for settings, memory, sessions, and logs; screenshots are not written to disk).</li>
+            <li>Managed API secrets on Windows are encrypted with Windows DPAPI (CurrentUser) in <code>Data/secrets.json</code>.</li>
+            <li>Update checks require both an HTTPS endpoint and a cryptographic public key (fail-closed).</li>
+            <li>Camera verification is disabled by default, local-only, and never uploads or continuously records video.</li>
+            <li>You can remove history, memory, providers, or MCP servers anytime, or run uninstall with <code>--keep-data</code> or <code>--purge-data --yes</code>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
     <section class="pane" id="pane-about" aria-labelledby="nav-about" hidden></section>
     <section class="pane" id="pane-whatsnew" aria-labelledby="nav-whatsnew" hidden></section>
   </main>

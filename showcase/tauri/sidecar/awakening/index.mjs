@@ -45,3 +45,25 @@ export {
   ALARM_STATE,
   AwakeningService,
 } from './service.mjs';
+
+export {
+  queryScheduledTask,
+  listBuddyOsScheduledTasks,
+  registerScheduledTask,
+  cancelScheduledTask,
+  reconcileAlarmsWithScheduler,
+} from './windows-scheduler.mjs';
+
+export {
+  listWindowsAudioDevices,
+  playWavOnWindows,
+  createWindowsAudioEngine,
+  runSafeAudioTest,
+} from './windows-audio.mjs';
+
+export {
+  listWindowsCameras,
+  detectLocalCaptureBackend,
+  captureSingleGrayFrame,
+  WindowsCameraController,
+} from './windows-camera.mjs';

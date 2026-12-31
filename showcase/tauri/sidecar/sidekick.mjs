@@ -3071,6 +3071,50 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   } else if (m.type === 'panel_local_add' && typeof m.label === 'string' && typeof m.baseUrl === 'string') {
     addServer({ label: m.label.slice(0, 200), baseUrl: m.baseUrl.slice(0, 500), key: typeof m.key === 'string' ? m.key.trim().slice(0, 1000) : '', images: m.images === true }).catch((e) => console.error('add server', e));
   } else if (m.type === 'panel_fishvoice' && typeof m.id === 'string') setFishVoice(m.id.slice(0, 300));
+  else if (m.type === 'panel_wake_schedule' && typeof m.text === 'string') {
+    import('./awakening/index.mjs').then(async ({ AwakeningService }) => {
+      const svc = new AwakeningService();
+      const res = await svc.scheduleFromText(m.text.slice(0, 300), { defaultPersonality: config.personality ?? 'jarvis' });
+      panelNote(res.confirmation || res.message || (res.ok ? 'Alarm updated.' : 'Could not parse alarm.'), !res.ok);
+    }).catch((e) => panelNote(`Alarm error: ${e?.message || e}`, true));
+  } else if (m.type === 'panel_wake_refresh') {
+    Promise.all([
+      import('./awakening/index.mjs'),
+      import('./skills-builtin/agent-orchestrator.mjs'),
+      import('./model-discovery.mjs'),
+    ]).then(async ([awk, orch, md]) => {
+      const power = awk.probeWindowsPowerCapabilities();
+      const audio = awk.listWindowsAudioDevices();
+      const cameras = awk.listWindowsCameras();
+      const captureBackend = awk.detectLocalCaptureBackend();
+      const agentsList = await orch.discoverAgents();
+      const models = await md.discoverModels({ probeLocal: true });
+      const svc = new awk.AwakeningService();
+      send({
+        type: 'panel',
+        msg: {
+          kind: 'alpha_diagnostics',
+          power,
+          audio,
+          cameras,
+          captureBackend,
+          agents: agentsList,
+          models,
+          awakening: svc.getStatus(),
+          cameraPermissionAllowed: config.cameraVerificationAllowed === true,
+        },
+      });
+    }).catch((e) => console.error('panel_wake_refresh', e));
+  } else if (m.type === 'panel_wake_cam_perm') {
+    config.cameraVerificationAllowed = m.granted === true;
+    saveConfig();
+    panelNote(config.cameraVerificationAllowed ? 'Local camera permission enabled for alarm windows only.' : 'Local camera permission disabled.');
+  } else if (m.type === 'panel_wake_test_audio' && m.approved === true) {
+    import('./awakening/index.mjs').then(async ({ runSafeAudioTest }) => {
+      const res = await runSafeAudioTest({ personality: config.personality ?? 'jarvis', approved: true, durationSec: 0.6 });
+      panelNote(res.ok ? 'Test tone played.' : `Audio test failed: ${res.errors?.[0]?.error || 'unavailable'}`, !res.ok);
+    }).catch((e) => panelNote(`Audio test error: ${e?.message || e}`, true));
+  }
   else if ((m.type === 'panel_fishkey' || m.type === 'panel_geminikey') && typeof m.key === 'string') voiceKeyLogin({ provider: m.type === 'panel_geminikey' ? 'gemini' : 'fish', given: m.key.slice(0, 1000), note: panelNote }).catch((e) => console.error('voice key', e));
   else if (m.type === 'ask_stage') {
     // Ask-bar diagnostics (host.js): which stage of the desktop interaction happened, by ask id, lengths only.
